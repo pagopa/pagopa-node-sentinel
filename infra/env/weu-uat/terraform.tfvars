@@ -6,10 +6,10 @@ tags = {
   CreatedBy   = "Terraform"
   Environment = "Uat"
   Owner       = "pagoPA"
-  Source      = "https://github.com/pagopa/your-repository" # TODO
+  Source      = "https://github.com/pagopa/pagopa-node-sentinel"
   CostCenter  = "TS310 - PAGAMENTI & SERVIZI"
 }
 
 apim_dns_zone_prefix               = "uat.platform"
 external_domain                    = "pagopa.it"
-hostname = "weuuat.<domain>.internal.uat.platform.pagopa.it" # TODO
+hostname = "weuuat.nodo-aux.internal.uat.platform.pagopa.it"
