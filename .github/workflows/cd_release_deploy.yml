@@ -25,7 +25,6 @@ on:
         type: boolean
         description: deploy beta version on AKS
         default: false
-
       version:
         required: false
         type: choice
@@ -102,14 +101,14 @@ jobs:
         run: echo "semver=${{env.SEMVER}}" >> $GITHUB_OUTPUT
 
       # Set Environment
-      - run: echo "ENVIRNOMENT=${{ inputs.environment}}" >> $GITHUB_ENV
+      - run: echo "ENVIRONMENT=${{ inputs.environment}}" >> $GITHUB_ENV
 
       - if: ${{ inputs.environment == null }}
-        run: echo "ENVIRNOMENT=dev" >> $GITHUB_ENV
+        run: echo "ENVIRONMENT=dev" >> $GITHUB_ENV
 
       - id: get_env
         name: Set Output
-        run: echo "environment=${{env.ENVIRNOMENT}}" >> $GITHUB_OUTPUT
+        run: echo "environment=${{env.ENVIRONMENT}}" >> $GITHUB_OUTPUT
 
   release:
     name: Create a New Release
@@ -121,12 +120,16 @@ jobs:
     steps:
       - name: Make Release
         id: release
-        uses: pagopa/github-actions-template/maven-release@38203c7599bcac41a743237ccb17c733ff9c2eee # v1.12.0
+        uses: pagopa/github-actions-template/maven-release@1aa27ebf80b99501a9019d63ef27f3057d2a4b1d # 2.8.0
         with:
           semver: ${{ needs.setup.outputs.semver }}
           github_token: ${{ secrets.BOT_TOKEN_GITHUB }}
-          beta: ${{ inputs.is_canary }}
-          skip_ci: false
+          beta: ${{ inputs.beta }}
+          skip_ci: true
+          prerelease: ${{  github.ref_name != 'main' }}
+          only_tag: false
+          jdk_version: 25
+          maven_version: 3.9.9
 
   image:
     needs: [ setup, release ]
@@ -136,7 +139,7 @@ jobs:
     steps:
       - name: Build and Push
         id: semver
-        uses: pagopa/github-actions-template/ghcr-build-push@d91a1fd0b913c9830589be5d86cdb71c90813fae # v1.5.4
+        uses: pagopa/github-actions-template/ghcr-build-push@1aa27ebf80b99501a9019d63ef27f3057d2a4b1d # 2.8.0
         with:
           branch: ${{ github.ref_name}}
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -151,6 +154,7 @@ jobs:
       environment: ${{ needs.setup.outputs.environment }}
       suffix_name: ${{ inputs.is_canary && '-canary' || '' }}
       is_canary: ${{ inputs.is_canary }}
+      traffic_weight: ${{ inputs.traffic_weight }}
     secrets: inherit
 
   notify:
