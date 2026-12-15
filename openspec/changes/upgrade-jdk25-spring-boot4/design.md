@@ -41,7 +41,7 @@ Template scaffold on Spring Boot 3.2.3 / Java 17 (`pom.xml`), while CI (`ci_code
       haproxy.org/check: "true"
   ```
   No `rewriteTarget` (context path is kept end-to-end). Set `image.repository: ghcr.io/pagopa/pagopa-node-sentinel` in uat/prod. Upgrade `microservice-chart` dependency in `helm/Chart.yaml` from 8.8.0 to 8.9.1.
-- **Dockerfile**: build stage `maven:3.9-amazoncorretto-25` (pinned digest), fix runtime digests, extraction via `java -Djarmode=tools -jar application.jar extract --layers --launcher` (layertools removed in Boot 4); keep AOT cache training.
+- **Dockerfile**: build stage `maven:3.9-amazoncorretto-25` (pinned digest), fix runtime digests, extraction via `java -Djarmode=tools -jar application.jar extract --layers --destination extracted` (layertools removed in Boot 4). No `--launcher`: it drops `application.jar` in favour of `JarLauncher`, breaking `-jar application.jar` and the AOT cache training; without it each layer holds `application.jar` + `lib/` as in Spring's AOT/CDS guidance. Use `groupadd` (Ubuntu-based temurin image).
 - **Test properties**: replace placeholders with real info values so tests mirror runtime.
 
 ## Risks / Trade-offs

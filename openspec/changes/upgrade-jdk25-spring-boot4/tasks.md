@@ -17,8 +17,8 @@
 
 ## 3. Container and CI
 
-- [ ] 3.1 Update Dockerfile: JDK 25 Maven build image with valid pinned digest, fix runtime digests, `-Djarmode=tools extract --layers --launcher`; verify `docker build .` succeeds and container returns `UP` on `/pagopa-node-sentinel/actuator/health`
-- [ ] 3.2 Set `java-version: '25'` in `.github/workflows/update_code.yml`; verify YAML is valid
+- [x] 3.1 Update Dockerfile: JDK 25 Maven build image with valid pinned digest, fix runtime digests, `-Djarmode=tools extract --layers` (no `--launcher`, keeps `application.jar` for AOT cache); verify `docker build .` succeeds and container returns `UP` on `/pagopa-node-sentinel/actuator/health`
+- [x] 3.2 Set `java-version: '25'` in `.github/workflows/update_code.yml`; verify YAML is valid
 
 ## 4. Helm
 
