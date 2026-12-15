@@ -1,5 +1,5 @@
 locals {
-  repo_name = "TODO" # TODO add the name of the repository
+  repo_name = "pagopa-node-sentinel"
 
   display_name = "TODO" # TODO
   description  = "TODO" # TODO
@@ -26,7 +26,7 @@ resource "azurerm_api_management_api_version_set" "api_version_set" {
 }
 
 module "api_v1" {
-  source = "git::https://github.com/pagopa/terraform-azurerm-v3.git//api_management_api?ref=v6.7.0"
+  source                = "./.terraform/modules/__v4__/api_management_api"
 
   name                  = format("%s-${local.repo_name}", var.env_short)
   api_management_name   = local.apim.name

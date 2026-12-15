@@ -1,31 +1,37 @@
-# Template for Java Spring Microservice project
+# 🛡️ PagoPA Node Sentinel
 
-[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=TODO-set-your-id&metric=alert_status)](https://sonarcloud.io/dashboard?id=TODO-set-your-id)
-[![Integration Tests](https://github.com/pagopa/<TODO-repo>/actions/workflows/ci_integration_test.yml/badge.svg?branch=main)](https://github.com/pagopa/<TODO-repo>/actions/workflows/ci_integration_test.yml)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=pagopa_pagopa-node-sentinel&metric=alert_status)](https://sonarcloud.io/dashboard?id=pagopa_pagopa-node-sentinel)
+[![Integration Tests](https://github.com/pagopa/pagopa-node-sentinel/actions/workflows/ci_integration_test.yml/badge.svg?branch=main)](https://github.com/pagopa/pagopa-node-sentinel/actions/workflows/ci_integration_test.yml)
 
-TODO: add a description
+Microservice that monitors pagoPA Node health.
 
-TODO: generate a index with this tool: https://ecotrust-canada.github.io/markdown-toc/
+The service runs at context path `/`; in the cluster it is exposed via HAProxy under `/pagopa-node-sentinel` (prefix stripped before reaching the pod).
 
-TODO: resolve all the TODOs in this template
+- [Api Documentation 📖](#api-documentation-)
+- [Technology Stack](#technology-stack)
+- [Start Project Locally 🚀](#start-project-locally-)
+- [Develop Locally 💻](#develop-locally-)
+- [Contributors 👥](#contributors-)
 
 ---
 
 ## Api Documentation 📖
 
-See the [OpenApi 3 here.](https://editor.swagger.io/?url=https://raw.githubusercontent.com/pagopa/<TODO-repo>/main/openapi/openapi.json)
+See the [OpenApi 3 here.](https://editor.swagger.io/?url=https://raw.githubusercontent.com/pagopa/pagopa-node-sentinel/main/openapi/openapi.json)
 
 ---
 
 ## Technology Stack
 
-- Java 17
-- Spring Boot 3
-- Spring Web
-- Hibernate
-- JPA
-- ...
-- TODO
+- Java 25
+- Spring Boot 4 (Spring Web MVC, Validation, Actuator, AspectJ, Cache)
+- Spring Data JPA / Hibernate 7
+- Spring Cloud OpenFeign
+- Caffeine
+- springdoc-openapi
+- Jackson 3
+- ModelMapper
+- Lombok
 
 ---
 
@@ -51,13 +57,16 @@ from `./docker` directory
 
 - git
 - maven
-- jdk-17
+- jdk-25
 
 ### Run the project
 
 Start the springboot application with this command:
 
 `mvn spring-boot:run -Dspring.profiles.active=local`
+
+The application is then available at `http://localhost:8080`
+(e.g. health check: `http://localhost:8080/actuator/health`).
 
 ### Spring Profiles
 

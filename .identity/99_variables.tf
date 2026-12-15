@@ -1,11 +1,11 @@
 locals {
   github = {
     org        = "pagopa"
-    repository = "TODO" #TODO
+    repository = "pagopa-node-sentinel"
   }
 
   prefix         = "pagopa"
-  domain         = "TODO" #TODO
+  domain         = "nodo"
   location_short = "weu"
   product        = "${var.prefix}-${var.env_short}"
 

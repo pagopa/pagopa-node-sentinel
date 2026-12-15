@@ -26,8 +26,8 @@ on:
         default: false
 
 env:
-  NAMESPACE: <domain>
-  APP_NAME: <app-name> #TODO: set app name
+  NAMESPACE: nodo-aux
+  APP_NAME: node-sentinel
 
 
 permissions:
@@ -41,7 +41,7 @@ jobs:
     environment: ${{ inputs.environment }}
     steps:
       - name: Deploy
-        uses: pagopa/github-actions-template/aks-deploy@main
+        uses: pagopa/github-actions-template/aks-deploy@1aa27ebf80b99501a9019d63ef27f3057d2a4b1d # 2.8.0
         with:
           branch: ${{ inputs.branch }}
           client_id: ${{ secrets.CD_CLIENT_ID }}
@@ -52,8 +52,8 @@ jobs:
           cluster_name: ${{ vars.CLUSTER_NAME }}
           resource_group: ${{ vars.CLUSTER_RESOURCE_GROUP }}
           app_name: ${{ env.APP_NAME }}${{inputs.suffix_name}}
-          helm_upgrade_options: "--debug --set microservice-chart.azure.workloadIdentityClientId=${{vars.WORKLOAD_IDENTITY_ID}} --set microservice-chart.canaryDelivery.ingress.weightPercent=${{ inputs.traffic_weight }} --set microservice-chart.canaryDelivery.create=${{ inputs.is_canary }}" # TODO review according to chart app name
-          timeout: '10m0s'
+          helm_upgrade_options: "--debug --set microservice-chart.azure.workloadIdentityClientId=${{vars.WORKLOAD_IDENTITY_ID}} --set microservice-chart.canaryDelivery.ingress.weightPercent=${{ inputs.traffic_weight }} --set microservice-chart.canaryDelivery.create=${{ inputs.is_canary }}"
+          timeout: '5m0s'
 
   update_openapi:
     needs: [ deploy ]
