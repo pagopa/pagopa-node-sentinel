@@ -22,11 +22,11 @@
 
 ## 4. Helm
 
-- [ ] 4.0 Upgrade `microservice-chart` to 8.9.1 in `helm/Chart.yaml`; verify `helm dependency update helm` succeeds
-- [ ] 4.1 In `values-{dev,uat,prod}.yaml` replace `ingress` with `haproxy` (host `haproxy.nodo-aux.internal.{dev.|uat.|}platform.pagopa.it`, path `/pagopa-node-sentinel/`, no rewrite, `haproxy.org/check: "true"`), update probe paths to `/pagopa-node-sentinel/actuator/health/{liveness,readiness}`, set `image.repository` in uat/prod; verify `helm dependency update helm && helm template helm -f helm/values-dev.yaml` renders a HAProxy route and no ingress for every env
+- [x] 4.0 Upgrade `microservice-chart` to 8.9.1 in `helm/Chart.yaml`; verify `helm dependency update helm` succeeds
+- [x] 4.1 In `values-{dev,uat,prod}.yaml` replace `ingress` with `haproxy` (host `haproxy.nodo-aux.internal.{dev.|uat.|}platform.pagopa.it`, path `/pagopa-node-sentinel/`, no rewrite, `haproxy.org/check: "true"`), update probe paths to `/pagopa-node-sentinel/actuator/health/{liveness,readiness}`, set `image.repository` in uat/prod; verify `helm dependency update helm && helm template helm -f helm/values-dev.yaml` renders a HAProxy route and no ingress for every env
 
 ## 5. Docs
 
-- [ ] 5.1 Resolve README TODOs (description, TOC, tech stack list matching final deps, local run under base path); verify `grep -n TODO README.md` is empty
-- [ ] 5.2 Update LOG.md per AGENTS.md template (done/missing, model name and version)
+- [x] 5.1 Resolve README TODOs (description, TOC, tech stack list matching final deps, local run under base path); verify `grep -n TODO README.md` is empty
+- [x] 5.2 Update LOG.md per AGENTS.md template (done/missing, model name and version)
 

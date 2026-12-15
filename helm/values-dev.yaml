@@ -9,7 +9,7 @@ microservice-chart:
   livenessProbe:
     handlerType: httpGet
     httpGet:
-      path: /actuator/health/liveness
+      path: /pagopa-node-sentinel/actuator/health/liveness
       port: 8080
     initialDelaySeconds: 90
     failureThreshold: 6
@@ -17,7 +17,7 @@ microservice-chart:
   readinessProbe:
     handlerType: httpGet
     httpGet:
-      path: /actuator/health/readiness
+      path: /pagopa-node-sentinel/actuator/health/readiness
       port: 8080
     initialDelaySeconds: 90
     failureThreshold: 6
@@ -32,10 +32,14 @@ microservice-chart:
     ports:
       - 8080
   ingress:
-    create: true
-    host: "your.host" # TODO: set the host
-    path: /your-path-here/(.*) # TODO: set your path
+    create: false
     servicePort: 8080
+    haproxy:
+      create: true
+      host: "haproxy.nodo-aux.internal.dev.platform.pagopa.it"
+      path: "/pagopa-node-sentinel/"
+      annotations:
+        haproxy.org/check: "true"
   serviceAccount:
     name: "nodo-aux-workload-identity"
   azure:
@@ -101,20 +105,13 @@ microservice-chart:
   canaryDelivery:
     create: true
     ingress:
-      create: true
-      canary:
-        type: header
-        headerName: X-Canary
-        headerValue: canary
-        weightPercent: 0
-    service:
-      create: true
-    deployment:
-      create: true
-      image:
-        repository: ghcr.io/pagopa/pagopa-node-sentinel
-        tag: "0.0.0"
-        pullPolicy: Always
-      envConfig: { }
-      envSecret: { }
+      header: true
+      headerName: X-Canary
+      headerValue: canary
+      weightPercent: 0
+    image:
+      repository: ghcr.io/pagopa/pagopa-node-sentinel
+      tag: "0.0.0"
+    envConfig: { }
+    envSecret: { }
 

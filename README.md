@@ -3,11 +3,15 @@
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=pagopa_pagopa-node-sentinel&metric=alert_status)](https://sonarcloud.io/dashboard?id=pagopa_pagopa-node-sentinel)
 [![Integration Tests](https://github.com/pagopa/pagopa-node-sentinel/actions/workflows/ci_integration_test.yml/badge.svg?branch=main)](https://github.com/pagopa/pagopa-node-sentinel/actions/workflows/ci_integration_test.yml)
 
-TODO: add a description
+Microservice that monitors pagoPA Node health.
 
-TODO: generate a index with this tool: https://ecotrust-canada.github.io/markdown-toc/
+The service is exposed under the base path `/pagopa-node-sentinel`.
 
-TODO: resolve all the TODOs in this template
+- [Api Documentation 📖](#api-documentation-)
+- [Technology Stack](#technology-stack)
+- [Start Project Locally 🚀](#start-project-locally-)
+- [Develop Locally 💻](#develop-locally-)
+- [Contributors 👥](#contributors-)
 
 ---
 
@@ -20,12 +24,14 @@ See the [OpenApi 3 here.](https://editor.swagger.io/?url=https://raw.githubuserc
 ## Technology Stack
 
 - Java 25
-- Spring Boot 4
-- Spring Web
-- Hibernate
-- JPA
-- ...
-- TODO
+- Spring Boot 4 (Spring Web MVC, Validation, Actuator, AspectJ, Cache)
+- Spring Data JPA / Hibernate 7
+- Spring Cloud OpenFeign
+- Caffeine
+- springdoc-openapi
+- Jackson 3
+- ModelMapper
+- Lombok
 
 ---
 
@@ -51,13 +57,16 @@ from `./docker` directory
 
 - git
 - maven
-- jdk-17
+- jdk-25
 
 ### Run the project
 
 Start the springboot application with this command:
 
 `mvn spring-boot:run -Dspring.profiles.active=local`
+
+The application is then available at `http://localhost:8080/pagopa-node-sentinel`
+(e.g. health check: `http://localhost:8080/pagopa-node-sentinel/actuator/health`).
 
 ### Spring Profiles
 
