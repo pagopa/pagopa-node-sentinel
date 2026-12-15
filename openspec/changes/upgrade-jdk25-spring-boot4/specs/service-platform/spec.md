@@ -30,12 +30,15 @@ The service SHALL expose its identity as name `pagoPA Node Sentinel`, artifactId
 
 ### Requirement: Root context path
 The service SHALL serve all HTTP endpoints, including actuator and OpenAPI, at the root context path `/`; the external `/pagopa-node-sentinel` prefix is handled by the cluster ingress, not by the service.
+
 #### Scenario: Health probes at root
 - **WHEN** Kubernetes probes call `/actuator/health/liveness` and `/actuator/health/readiness`
 - **THEN** both return HTTP 200
+
 #### Scenario: Prefixed path not served by the pod
 - **WHEN** a client calls the pod directly on `GET /pagopa-node-sentinel/actuator/health`
 - **THEN** the service returns HTTP 404
+
 ### Requirement: OpenAPI server list
 The OpenAPI document SHALL list `http://localhost:8080` and a templated server whose `host` variable enumerates the dev, uat and prod API hosts and whose `basePath` defaults to `/pagopa-node-sentinel`.
 

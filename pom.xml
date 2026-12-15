@@ -3,16 +3,19 @@
   xmlns="http://maven.apache.org/POM/4.0.0"
   xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
+
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
     <version>4.2.0</version>
   </parent>
+
   <groupId>it.gov.pagopa</groupId>
   <artifactId>pagopa-node-sentinel</artifactId>
   <version>0.0.0</version>
   <name>pagoPA Node Sentinel</name>
   <description>Microservice that monitors pagoPA Node health</description>
+
   <properties>
     <java.version>25</java.version>
     <spring-cloud.version>2026.0.0</spring-cloud.version>
@@ -20,6 +23,7 @@
     <modelmapper.version>3.2.8</modelmapper.version>
     <logback-ecs-encoder.version>1.8.0</logback-ecs-encoder.version>
   </properties>
+
   <dependencyManagement>
     <dependencies>
       <dependency>
@@ -31,6 +35,7 @@
       </dependency>
     </dependencies>
   </dependencyManagement>
+
   <dependencies>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -48,6 +53,7 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-aspectj</artifactId>
     </dependency>
+
     <!-- Persistence -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -58,6 +64,7 @@
       <artifactId>h2</artifactId>
       <scope>runtime</scope>
     </dependency>
+
     <!-- Cache -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -67,17 +74,20 @@
       <groupId>com.github.ben-manes.caffeine</groupId>
       <artifactId>caffeine</artifactId>
     </dependency>
+
     <!-- HTTP client -->
     <dependency>
       <groupId>org.springframework.cloud</groupId>
       <artifactId>spring-cloud-starter-openfeign</artifactId>
     </dependency>
+
     <!-- Swagger/OpenAPI -->
     <dependency>
       <groupId>org.springdoc</groupId>
       <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
       <version>${springdoc.version}</version>
     </dependency>
+
     <!-- Utilities -->
     <dependency>
       <groupId>org.apache.commons</groupId>
@@ -98,6 +108,7 @@
       <artifactId>logback-ecs-encoder</artifactId>
       <version>${logback-ecs-encoder.version}</version>
     </dependency>
+
     <!-- Spring utils -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -110,6 +121,7 @@
       <artifactId>spring-boot-configuration-processor</artifactId>
       <optional>true</optional>
     </dependency>
+
     <!-- Test -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -122,6 +134,7 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
   <build>
     <plugins>
       <plugin>
@@ -186,4 +199,5 @@
       </testResource>
     </testResources>
   </build>
+
 </project>
