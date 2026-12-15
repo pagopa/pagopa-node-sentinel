@@ -2,8 +2,8 @@ apiVersion: v2
 name: pagopa-node-sentinel
 description: Microservice that exposes REST APIs to monitor Nodo dei Pagamenti
 type: application
-version: 0.0.0
-appVersion: 0.0.0
+version: 0.1.0
+appVersion: 0.0.1
 dependencies:
   - name: microservice-chart
     version: 8.9.1

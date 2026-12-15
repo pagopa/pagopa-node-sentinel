@@ -12,7 +12,7 @@
 
   <groupId>it.gov.pagopa</groupId>
   <artifactId>pagopa-node-sentinel</artifactId>
-  <version>0.0.0</version>
+  <version>0.0.1</version>
   <name>pagoPA Node Sentinel</name>
   <description>Microservice that monitors pagoPA Node health</description>
 

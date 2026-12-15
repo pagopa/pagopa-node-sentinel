@@ -4,7 +4,7 @@ microservice-chart:
   fullnameOverride: "pagopa-node-sentinel"
   image:
     repository: ghcr.io/pagopa/pagopa-node-sentinel
-    tag: "0.0.0"
+    tag: "0.0.1"
     pullPolicy: Always
   livenessProbe:
     handlerType: httpGet
@@ -45,7 +45,7 @@ microservice-chart:
     name: "nodo-aux-workload-identity"
   azure:
     workloadIdentityClientId: <workload-identity-client-id-set-automatically-by-gha>
-  podAnnotations: { }
+  podAnnotations: {}
   podSecurityContext:
     seccompProfile:
       type: RuntimeDefault
@@ -92,8 +92,8 @@ microservice-chart:
   keyvault:
     name: "pagopa-p-nodo-kv"
     tenantId: "7788edaf-0346-4068-9d79-c868aed15b3d"
-  nodeSelector: { }
-  tolerations: [ ]
+  nodeSelector: {}
+  tolerations: []
   affinity:
     nodeAffinity:
       requiredDuringSchedulingIgnoredDuringExecution:
@@ -104,7 +104,7 @@ microservice-chart:
                 values:
                   - user
   canaryDelivery:
-    create: true
+    create: false
     ingress:
       header: true
       headerName: X-Canary
@@ -113,6 +113,5 @@ microservice-chart:
     image:
       repository: ghcr.io/pagopa/pagopa-node-sentinel
       tag: "0.0.0"
-    envConfig: { }
-    envSecret: { }
-
+    envConfig: {}
+    envSecret: {}
