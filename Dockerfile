@@ -12,7 +12,8 @@ RUN java -Djarmode=tools -jar application.jar extract --layers --destination ext
 # eclipse-temurin:25-jre
 FROM eclipse-temurin@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a
 
-RUN groupadd spring && useradd -g spring spring
+RUN groupadd spring && useradd -g spring spring && mkdir /app && chown spring:spring /app
+WORKDIR /app
 USER spring:spring
 
 COPY --chown=spring:spring  --from=builder extracted/dependencies/ ./
