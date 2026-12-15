@@ -5,7 +5,7 @@ locals {
   }
 
   prefix         = "pagopa"
-  domain         = "nodo-aux"
+  domain         = "nodo"
   location_short = "weu"
   product        = "${var.prefix}-${var.env_short}"
 
