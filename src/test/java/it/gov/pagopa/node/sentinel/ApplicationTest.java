@@ -1,4 +1,4 @@
-package it.gov.pagopa.microservice;
+package it.gov.pagopa.node.sentinel;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 

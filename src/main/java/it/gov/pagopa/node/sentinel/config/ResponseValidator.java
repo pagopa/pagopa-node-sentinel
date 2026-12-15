@@ -1,6 +1,6 @@
-package it.gov.pagopa.microservice.config;
+package it.gov.pagopa.node.sentinel.config;
 
-import it.gov.pagopa.microservice.exception.AppException;
+import it.gov.pagopa.node.sentinel.exception.AppException;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import java.util.Set;
@@ -25,9 +25,8 @@ public class ResponseValidator {
    * @param joinPoint not used
    * @param result the response to validate
    */
-  // TODO: set your package
   @AfterReturning(
-      pointcut = "execution(* it.gov.pagopa.microservice.controller.*.*(..))",
+      pointcut = "execution(* it.gov.pagopa.node.sentinel.controller.*.*(..))",
       returning = "result")
   public void validateResponse(JoinPoint joinPoint, Object result) {
     if (result instanceof ResponseEntity) {

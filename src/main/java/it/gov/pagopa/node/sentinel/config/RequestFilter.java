@@ -1,6 +1,6 @@
-package it.gov.pagopa.microservice.config;
+package it.gov.pagopa.node.sentinel.config;
 
-import static it.gov.pagopa.microservice.util.Constants.HEADER_REQUEST_ID;
+import static it.gov.pagopa.node.sentinel.util.Constants.HEADER_REQUEST_ID;
 
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;

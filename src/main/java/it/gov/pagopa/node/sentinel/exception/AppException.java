@@ -1,4 +1,4 @@
-package it.gov.pagopa.microservice.exception;
+package it.gov.pagopa.node.sentinel.exception;
 
 import jakarta.validation.constraints.NotNull;
 import java.util.Formatter;

@@ -1,4 +1,4 @@
-package it.gov.pagopa.microservice.model;
+package it.gov.pagopa.node.sentinel.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -14,7 +14,7 @@ import lombok.ToString;
 /**
  * Object returned as response in case of an error.
  *
- * <p>See {@link it.gov.pagopa.microservice.exception.ErrorHandler}
+ * <p>See {@link it.gov.pagopa.node.sentinel.exception.ErrorHandler}
  */
 @Data
 @Builder(toBuilder = true)

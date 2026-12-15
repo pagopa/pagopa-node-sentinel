@@ -1,4 +1,4 @@
-package it.gov.pagopa.microservice.controller;
+package it.gov.pagopa.node.sentinel.controller;
 
 import io.swagger.v3.oas.annotations.Hidden;
 import org.springframework.beans.factory.annotation.Value;

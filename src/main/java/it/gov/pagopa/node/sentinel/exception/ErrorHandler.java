@@ -1,9 +1,7 @@
-package it.gov.pagopa.microservice.exception;
+package it.gov.pagopa.node.sentinel.exception;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import feign.FeignException;
-import it.gov.pagopa.microservice.model.ProblemJson;
+import it.gov.pagopa.node.sentinel.model.ProblemJson;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +20,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /** All Exceptions are handled by this class */
 @ControllerAdvice
@@ -163,7 +163,7 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
       var body = new String(ex.responseBody().get().array(), StandardCharsets.UTF_8);
       try {
         problem = new ObjectMapper().readValue(body, ProblemJson.class);
-      } catch (JsonProcessingException e) {
+      } catch (JacksonException e) {
         problem =
             ProblemJson.builder()
                 .status(HttpStatus.BAD_GATEWAY.value())

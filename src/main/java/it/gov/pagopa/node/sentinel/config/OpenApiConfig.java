@@ -1,6 +1,6 @@
-package it.gov.pagopa.microservice.config;
+package it.gov.pagopa.node.sentinel.config;
 
-import static it.gov.pagopa.microservice.util.Constants.HEADER_REQUEST_ID;
+import static it.gov.pagopa.node.sentinel.util.Constants.HEADER_REQUEST_ID;
 
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -43,11 +43,14 @@ public class OpenApiConfig {
                             .addServerVariable(
                                 "host",
                                 new ServerVariable()
-                                    ._enum(List.of("dev", "uat", "prod")) // TODO: set server hosts
-                                    ._default("")) // TODO: set default server host
+                                    ._enum(
+                                        List.of(
+                                            "api.dev.platform.pagopa.it",
+                                            "api.uat.platform.pagopa.it",
+                                            "api.platform.pagopa.it"))
+                                    ._default("api.dev.platform.pagopa.it"))
                             .addServerVariable(
-                                "basePath",
-                                new ServerVariable()._default("")) // TODO: set app base path
+                                "basePath", new ServerVariable()._default("/pagopa-node-sentinel"))
                         )))
         .components(
             new Components()
