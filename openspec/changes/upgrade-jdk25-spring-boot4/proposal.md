@@ -10,8 +10,8 @@ The project is still the raw `template-java-spring-microservice` scaffold: Sprin
 - Keep persistence (JPA/Hibernate, H2), cache (Caffeine), HTTP client (OpenFeign) and ModelMapper dependencies, since the service will query several databases and call external APIs; align them to Boot 4 / Spring Cloud BOMs, drop redundant explicit pins (`spring-data-jpa`, `hibernate-core` 6.1.3); add explicitly what was only transitive (AspectJ, commons-lang3).
 - Set project identity: artifactId `pagopa-node-sentinel`, name `pagoPA Node Sentinel`, description `Microservice that monitors pagoPA Node health`.
 - Rename Java package `it.gov.pagopa.microservice` → `it.gov.pagopa.node.sentinel` (main + test, AOP pointcuts).
-- Expose the service under base path `/pagopa-node-sentinel`; set OpenAPI server hosts per environment.
-- Replace helm `ingress` with `haproxy` routing on `haproxy.nodo-aux.internal.{dev.|uat.|}platform.pagopa.it`, path `/pagopa-node-sentinel/`; fix `image.repository` TODOs; upgrade `microservice-chart` to 8.9.1.
+- Keep the service context path at `/`; expose it externally under `/pagopa-node-sentinel` (HAProxy strips the prefix); set OpenAPI server hosts per environment.
+- Replace helm `ingress` with `haproxy` routing on `haproxy.nodo-aux.internal.{dev.|uat.|}platform.pagopa.it`, path `/pagopa-node-sentinel/`, `rewriteTarget: "/\\1"` (prefix stripped before reaching the pod); fix `image.repository` TODOs; upgrade `microservice-chart` to 8.9.1.
 - Fix Dockerfile (JDK 25 build image, malformed digests, Boot 4 jar extraction) and `update_code.yml` Java version.
 - Resolve TODOs in `pom.xml`, `src/**`, test properties, helm values and README; regenerate `openapi/openapi.json`.
 
@@ -29,5 +29,5 @@ Out of scope: TODOs in `infra/`, `sops.sh`, `.devops/`, `.identity/`, `docker/`,
 - `pom.xml`, `Dockerfile`, `.github/workflows/update_code.yml`
 - All Java sources/tests (package move), `application*.properties`, `logback-spring.xml` if package-bound
 - `helm/Chart.yaml`, `helm/values-{dev,uat,prod}.yaml`, `README.md`, `openapi/openapi.json`
-- Info/OpenAPI metadata and URL paths change (`/` → `/pagopa-node-sentinel`)
+- Info/OpenAPI metadata change; in-cluster paths stay at `/`, external URLs are prefixed with `/pagopa-node-sentinel`
 

@@ -5,7 +5,7 @@
 
 Microservice that monitors pagoPA Node health.
 
-The service is exposed under the base path `/pagopa-node-sentinel`.
+The service runs at context path `/`; in the cluster it is exposed via HAProxy under `/pagopa-node-sentinel` (prefix stripped before reaching the pod).
 
 - [Api Documentation 📖](#api-documentation-)
 - [Technology Stack](#technology-stack)
@@ -65,8 +65,8 @@ Start the springboot application with this command:
 
 `mvn spring-boot:run -Dspring.profiles.active=local`
 
-The application is then available at `http://localhost:8080/pagopa-node-sentinel`
-(e.g. health check: `http://localhost:8080/pagopa-node-sentinel/actuator/health`).
+The application is then available at `http://localhost:8080`
+(e.g. health check: `http://localhost:8080/actuator/health`).
 
 ### Spring Profiles
 

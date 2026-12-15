@@ -29,7 +29,7 @@ Template scaffold on Spring Boot 3.2.3 / Java 17 (`pom.xml`), while CI (`ci_code
 - **Test slice imports**: `@AutoConfigureMockMvc` → `org.springframework.boot.webmvc.test.autoconfigure`.
 - **Build plugins**: `java.version` = 25; JaCoCo ≥ 0.8.14 (Java 25 class files); `sonar-maven-plugin` latest 5.x.
 - **Package rename**: move to `it.gov.pagopa.node.sentinel` (main+test); update pointcut `execution(* it.gov.pagopa.node.sentinel.controller.*.*(..))`; check `logback-spring.xml` for package refs.
-- **Base path**: `server.servlet.context-path=/pagopa-node-sentinel` in main and test properties; helm probes become `/pagopa-node-sentinel/actuator/health/{liveness,readiness}`. `HomeController` redirect keeps using the context path.
+- **Context path**: keep `server.servlet.context-path=/` in main and test properties (template default, TODO removed); helm probes stay `/actuator/health/{liveness,readiness}`. The external prefix `/pagopa-node-sentinel` is stripped by HAProxy. Alternative (context path `/pagopa-node-sentinel` end-to-end, no rewrite) rejected: the service must stay prefix-agnostic.
 - **OpenAPI servers**: `host` enum `api.dev.platform.pagopa.it`, `api.uat.platform.pagopa.it`, `api.platform.pagopa.it`, default `api.dev.platform.pagopa.it`; `basePath` default `/pagopa-node-sentinel` (assumed; adjust when APIM path is fixed).
 - **Helm**: replace `ingress` block with
   ```yaml
@@ -37,10 +37,11 @@ Template scaffold on Spring Boot 3.2.3 / Java 17 (`pom.xml`), while CI (`ci_code
     create: true
     host: "haproxy.nodo-aux.internal.<env>platform.pagopa.it"
     path: "/pagopa-node-sentinel/"
+    rewriteTarget: "/\\1"
     annotations:
       haproxy.org/check: "true"
   ```
-  No `rewriteTarget` (context path is kept end-to-end). Set `image.repository: ghcr.io/pagopa/pagopa-node-sentinel` in uat/prod. Upgrade `microservice-chart` dependency in `helm/Chart.yaml` from 8.8.0 to 8.9.1.
+  `rewriteTarget` strips the prefix: chart 8.9.1 renders `haproxy.org/backend-config-snippet: http-request replace-path ^/pagopa-node-sentinel//?(.*) /\1` on the main and canary Services, so `/pagopa-node-sentinel/x` reaches the pod as `/x`. Set `image.repository: ghcr.io/pagopa/pagopa-node-sentinel` in uat/prod. Upgrade `microservice-chart` dependency in `helm/Chart.yaml` from 8.8.0 to 8.9.1.
 - **Dockerfile**: build stage `maven:3.9-amazoncorretto-25` (pinned digest), fix runtime digests, extraction via `java -Djarmode=tools -jar application.jar extract --layers --destination extracted` (layertools removed in Boot 4). No `--launcher`: it drops `application.jar` in favour of `JarLauncher`, breaking `-jar application.jar` and the AOT cache training; without it each layer holds `application.jar` + `lib/` as in Spring's AOT/CDS guidance. Use `groupadd` (Ubuntu-based temurin image).
 - **Test properties**: replace placeholders with real info values so tests mirror runtime.
 
@@ -52,7 +53,7 @@ Template scaffold on Spring Boot 3.2.3 / Java 17 (`pom.xml`), while CI (`ci_code
 - [Spring Cloud train not yet aligned with latest Boot 4.x] → pick the newest Boot 4.x supported by the latest Spring Cloud GA.
 - [JPA autoconfig needs a datasource at startup (tests, AOT training in Dockerfile)] → keep H2 on the runtime classpath for now.
 - [Docker digests stale] → resolve current digests at implementation time with `docker buildx imagetools inspect`.
-- [Context path change breaks probes] → update probes in all helm values in the same change.
+- [`HomeController` redirects to `/swagger-ui.html` without the external prefix] → accepted: hidden endpoint, Swagger UI reachable at `/pagopa-node-sentinel/swagger-ui.html` via HAProxy.
 
 ## Migration Plan
 
@@ -60,5 +61,5 @@ Single PR. Rollback = revert PR; no data migration (no persistence).
 
 ## Open Questions
 
-- Final APIM base path for the OpenAPI `basePath` default (spec assumes `/pagopa-node-sentinel`).
+- Final APIM base path for the OpenAPI `basePath` default (spec assumes `/pagopa-node-sentinel`, i.e. the external HAProxy prefix).
 

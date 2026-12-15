@@ -9,7 +9,7 @@ microservice-chart:
   livenessProbe:
     handlerType: httpGet
     httpGet:
-      path: /pagopa-node-sentinel/actuator/health/liveness
+      path: /actuator/health/liveness
       port: 8080
     initialDelaySeconds: 90
     failureThreshold: 6
@@ -17,7 +17,7 @@ microservice-chart:
   readinessProbe:
     handlerType: httpGet
     httpGet:
-      path: /pagopa-node-sentinel/actuator/health/readiness
+      path: /actuator/health/readiness
       port: 8080
     initialDelaySeconds: 90
     failureThreshold: 6
@@ -38,6 +38,7 @@ microservice-chart:
       create: true
       host: "haproxy.nodo-aux.internal.dev.platform.pagopa.it"
       path: "/pagopa-node-sentinel/"
+      rewriteTarget: "/\\1"
       annotations:
         haproxy.org/check: "true"
   serviceAccount:
