@@ -2,8 +2,8 @@
 
 ## 1. Build baseline (pom)
 
-- [ ] 1.1 Set parent to latest Spring Boot 4.x GA, `java.version` 25, artifactId `pagopa-node-sentinel`, name `pagoPA Node Sentinel`, description `Microservice that monitors pagoPA Node health`; remove TODO comments; verify `mvn -q help:effective-pom` resolves
-- [ ] 1.2 Align dependencies per design (webmvc, validation, actuator, aspectj, data-jpa, h2, cache + caffeine, openfeign via `spring-cloud-dependencies` BOM, modelmapper, springdoc 3.x, commons-lang3, logback-ecs-encoder, lombok, devtools, config-processor, test + webmvc-test; drop explicit `spring-data-jpa` and `hibernate-core` pin); verify `mvn dependency:tree` shows Hibernate 7 and a single OpenFeign version from the BOM
+- [X] 1.1 Set parent to latest Spring Boot 4.x GA, `java.version` 25, artifactId `pagopa-node-sentinel`, name `pagoPA Node Sentinel`, description `Microservice that monitors pagoPA Node health`; remove TODO comments; verify `mvn -q help:effective-pom` resolves
+- [X] 1.2 Align dependencies per design (webmvc, validation, actuator, aspectj, data-jpa, h2, cache + caffeine, openfeign via `spring-cloud-dependencies` BOM, modelmapper, springdoc 3.x, commons-lang3, logback-ecs-encoder, lombok, devtools, config-processor, test + webmvc-test; drop explicit `spring-data-jpa` and `hibernate-core` pin); verify `mvn dependency:tree` shows Hibernate 7 and a single OpenFeign version from the BOM
 - [ ] 1.3 Bump JaCoCo (≥0.8.14) and sonar-maven-plugin; verify `mvn -DskipTests package` builds on JDK 25
 
 ## 2. Code migration
