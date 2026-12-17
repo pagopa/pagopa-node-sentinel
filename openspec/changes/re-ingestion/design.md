@@ -2,7 +2,8 @@
 
 ## Context
 
-- Requirements: `specs/re-ingestion/spec.md`. Store: change `observability-store`. Decisions: `design-review/decisions.md` (8, 10, 21).
+- Requirements: `specs/re-ingestion/spec.md`. Store: change `observability-store`.
+- Sizing: 4M attempts/day × ~15 RE events (rarely up to 100). Ingestion is batched per Event Hubs partition (up to ~200 events per transaction, payment locks in key order, checkpoint after commit; on failure retry, then one event at a time to isolate the failing one); no event is ever skipped.
 - Legacy sources to port: `ingestion/AdmissionFilter`, `ReMessage`, `EventTime`, `PaymentFsm`, `ReIngestionService`, `IngestionProjectionWriter` (without the outbox and sync parts), `ReEventHubConsumer`. The legacy FSM tests are the characterization baseline.
 - Target load: ~60M RE events/day, ~700 ev/s average, ~3.5k ev/s design peak, ~5k ev/s catch-up. The service runs with several instances; Event Hubs assigns each partition to one instance.
 

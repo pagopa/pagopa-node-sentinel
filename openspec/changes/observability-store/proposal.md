@@ -2,7 +2,7 @@
 
 ## Why
 
-Nodo Sentinel re-engineers the `observability` service of `pagopa-node-technical-support-worker` (Quarkus, Java 17) following the Nodo Sentinel Design Review (DR) and `design-review/decisions.md`. Every following slice persists into the same PostgreSQL schema, so the store, its migrations, its partitioning and its 60-day retention must exist first. At the target volumes (~4M attempts and ~20M transitions per day) row-by-row retention on the largest tables is not viable; the legacy schema also grew through 12 incremental migrations with redundant indexes and inconsistent column sizes.
+Nodo Sentinel re-engineers the `observability` service of `pagopa-node-technical-support-worker` (Quarkus, Java 17) following the Nodo Sentinel Design Review (DR), with these agreed deviations: the service is a real-time monitor (windows up to 24 hours, no pre-aggregated data), it scales horizontally, and it uses only native PostgreSQL 16 features plus `pg_partman`/`pg_cron`. Every following slice persists into the same PostgreSQL schema, so the store, its migrations, its partitioning and its 60-day retention must exist first. At the target volumes (~4M attempts and ~20M transitions per day) row-by-row retention on the largest tables is not viable; the legacy schema also grew through 12 incremental migrations with redundant indexes and inconsistent column sizes.
 
 ## What Changes
 

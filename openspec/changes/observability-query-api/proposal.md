@@ -2,7 +2,7 @@
 
 ## Why
 
-Operators need the console read API for real-time monitoring of the Nodo: overview counts, filters, payment search, detail timelines, per-creditor and per-station drill-down, and the activations-vs-outcomes analytics (DR use cases 1, 3–7, 12). The legacy implementation loads every payment active in the window into memory and aggregates in Java, which does not scale to ~4M attempts per day. Scope is reduced to windows of at most 24 hours (decision 11); older data is used only to open a single payment.
+Operators need the console read API for real-time monitoring of the Nodo: overview counts, filters, payment search, detail timelines, per-creditor and per-station drill-down, and the activations-vs-outcomes analytics (DR use cases 1, 3–7, 12). The legacy implementation loads every payment active in the window into memory and aggregates in Java, which does not scale to ~4M attempts per day. Scope is reduced to windows of at most 24 hours, computed on raw projection data without pre-aggregation; older data is used only to open a single payment. A future history view will read from sources that already aggregate (ADX, NDP DB).
 
 ## What Changes
 

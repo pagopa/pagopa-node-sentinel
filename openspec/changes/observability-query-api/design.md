@@ -2,7 +2,8 @@
 
 ## Context
 
-- Requirements: `specs/observability-query-api/spec.md`. Decisions: `design-review/decisions.md` (11–16, 22–27); frontend usage: `design-review/frontend-analysis.md`.
+- Requirements: `specs/observability-query-api/spec.md`.
+- Console usage (frontend analysis): overview (all sections, including primitives and the recipient-station matrix), payment and attempt lists, payment detail, token lookup, creditor and station views, primitive warnings, analytics, `/api/serviceIdentifiers`. Not used: `/api/catalog` (only service identifiers are read, states are hard-coded), `/api/freshness`, `/api/me`, `reveal`.
 - Legacy sources: `resources/ObservabilityResource`, `TokenResource`; `service/ObservabilityService`, `AggregationService`, `QuerySupport`, `CursorService`, `ProjectionMapper`; `domain/ProjectionLogic`, `Filters`; DTOs in `dto/`.
 - The legacy service aggregates in memory (`repository.loadActiveIn(...)` + `AggregationService`). Scope is now real-time only: windows up to 24 hours, no pre-aggregated data, history from other sources (ADX, NDP DB).
 
@@ -21,7 +22,7 @@
   - `/api/catalog`, `/api/freshness`, `/api/me` and `/internal/**` are removed; freshness is embedded in snapshots and deltas, without the unused `gapsDetected` and `lastPublishedAt`;
   - `/api/serviceIdentifiers` reads the Nodo instances from configuration (`observability.service-identifiers`, the same allowlist as the check-DB datasources);
   - `410 CURSOR_EXPIRED` disappears from list endpoints.
-- The frontend is adapted after the backend (decision 22).
+- The frontend is not frozen: it is re-engineered after the backend with the same approach.
 
 ### D2 – Database-side aggregation on the raw projection
 - "Active in window" is one shared SQL predicate: `attempt_started_at` in the window, or `EXISTS` a non-`ANOMALY` transition with `transition_at` in the window. The `(transition_at, owner id)` indexes make it an index-only lookup, and `recorded_at >= :from - :skew` prunes transition partitions to 1–2 days.
@@ -31,7 +32,7 @@
   - transition trends: `UNION ALL` of the three transition tables, grouped by bucket, entity, state and basis;
   - durations: `LAG()` over transitions per entity, then `avg` and `percentile_disc(0.5 / 0.95)` (nearest-rank, as the console contract);
   - anomalies: `EXISTS` on basis `ANOMALY`.
-- **Fallback (only if the performance test fails on 24 h):** activity-overlap predicate on new `first_activity_at` / `last_activity_at` columns (decision 15).
+- **Fallback (only if the performance test fails on 24 h):** activity-overlap predicate on new `first_activity_at` / `last_activity_at` columns: an attempt is active if `first_activity_at < to AND last_activity_at >= from`. It differs from legacy only for attempts with a gap without events longer than the window.
 
 ### D3 – Snapshot cache
 - Aggregate responses are cached per normalized query (window rounded to the second for `live` windows) for 5 s, per instance (Caffeine). With 3–8 operators this bounds the database load; live deltas keep the screen updated in between.
@@ -41,8 +42,8 @@
 
 ### D5 – Strict validation
 - A single `QueryParams` component is ported from `QuerySupport`; each endpoint declares its allowed parameter names.
-- Errors go through a `@RestControllerAdvice` producing `{code, message}`: `400 INVALID_REQUEST`, `400 UNSUPPORTED_AGGREGATION` (decision 26), `404 NOT_FOUND`, `500 INTERNAL_ERROR`.
-- Lists require a window, unless both `paFiscalCode` and `noticeNumber` are given (decision 14).
+- Errors go through a `@RestControllerAdvice` producing `{code, message}`: `400 INVALID_REQUEST`, `400 UNSUPPORTED_AGGREGATION` (an unsupported filter combination is a client error on query parameters; `422` fits an unprocessable body, and there is none), `404 NOT_FOUND`, `500 INTERNAL_ERROR`.
+- Lists require a window of at most 24 hours, unless both `paFiscalCode` and `noticeNumber` are given: data older than 24 hours is only for drill-down on a single payment.
 
 ### D6 – Analytics
 - Activations come from attempt transitions `PAYING` triggered by `activatePaymentNotice` or V2; outcomes from `primitive_count` (`sendPaymentOutcome`, V2); the breakdown from the current state of activated attempts and the trigger of their `CANCELLED` transition (`mod3Cancel`, V2). Window at most 24 hours.

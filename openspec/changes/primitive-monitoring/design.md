@@ -41,6 +41,6 @@ The `observability-store` retention job gains three steps: `primitive_count` old
 ## Risks / Trade-offs
 
 - [High volume of interface events] → One upsert per counter key per batch; throughput is measured in the `re-ingestion` performance test.
-- [Counter and warning tables grow over 60 days] → Same retention as the other tables (decision 19); to be reduced if their size grows too much.
+- [Counter and warning tables grow over 60 days] → Same retention as the other tables by agreement; to be reduced if their size grows too much.
 - [Requests whose response never arrives keep a call row for up to 5 minutes] → This bounds the table to roughly 5 minutes of traffic.
 

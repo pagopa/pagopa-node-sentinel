@@ -2,7 +2,7 @@
 
 ## Why
 
-The DR requires push updates: no polling, changes visible within seconds (use case 2), with a transactional outbox so that no change is lost or published before it is committed. The legacy service implements this for a single instance only, keeps published rows for 60 days and never implemented `list.changed`. The re-engineered service scales horizontally (decision 10), so delivery must work on every instance.
+The DR requires push updates: no polling, changes visible within seconds (use case 2), with a transactional outbox so that no change is lost or published before it is committed. The legacy service implements this for a single instance only, keeps published rows for 60 days and never implemented `list.changed`. The re-engineered service scales horizontally, so delivery must work on every instance.
 
 ## What Changes
 

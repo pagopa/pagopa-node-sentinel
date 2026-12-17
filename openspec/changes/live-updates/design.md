@@ -2,7 +2,8 @@
 
 ## Context
 
-- Requirements: `specs/live-updates/spec.md`. DR sequence "Consultazione del dettaglio pagamento con aggiornamento live". Decisions: `design-review/decisions.md` (10, 20, 23); frontend usage: `design-review/frontend-analysis.md`.
+- Requirements: `specs/live-updates/spec.md`. DR sequence "Consultazione del dettaglio pagamento con aggiornamento live". 
+- Agreed constraints: horizontal scaling with single-instance jobs guarded by PostgreSQL advisory locks; outbox in daily partitions managed by `pg_partman`; the console uses `list.changed` on `payment-list` and the new `creditor-list` scope (up to 100 PA keys) and never subscribes to the `station` scope, which is dropped.
 - Legacy sources: `sse/OutboxPublisher`, `SseHub`, `SseClient`, `AggregateDeltaBuilder`, `HistoryEntry`; `repository/OutboxSequencer`; `resources/EventsResource`; `dto/SseContract`; `IngestionProjectionWriter.writeOutbox`, `recordPrimitiveChanges`, `recordRetentionChange`.
 - The service runs with several instances; every instance serves SSE clients.
 

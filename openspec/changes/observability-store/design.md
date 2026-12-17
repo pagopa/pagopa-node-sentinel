@@ -2,14 +2,14 @@
 
 ## Context
 
-- See proposal.md for motivation. Requirements are in `specs/observability-store/spec.md`. Decisions: `design-review/decisions.md`.
+- See proposal.md for motivation. Requirements are in `specs/observability-store/spec.md`.
 - Legacy reference: `pagopa-node-technical-support-worker`:
   - `src/main/resources/db/observability/changes/0001..0012`;
   - `ProjectionRepository#sweepExpired`, `RetentionCleaner`, `IngestionProjectionWriter`;
   - `.github/workflows/05_db_migration_with_github_runner.yml`.
 - The current project is a Spring Boot 4 / Java 25 skeleton with `spring-boot-starter-data-jpa` and H2. It has no persistence code.
 - Target: PostgreSQL 16.15 (new database). Volumes: ~4M attempts/day, ~20M state transitions/day, 60-day retention.
-- The service scales horizontally (decision 10): every scheduled job that must run once is guarded by a PostgreSQL advisory lock.
+- The service scales horizontally (the DR phase-1 single pod is a limit to overcome): every scheduled job that must run once is guarded by a PostgreSQL advisory lock.
 
 ## Goals / Non-Goals
 
