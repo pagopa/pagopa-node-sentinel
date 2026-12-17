@@ -3,7 +3,7 @@
 ## 1. Dependencies and configuration
 
 - [ ] 1.1 In `pom.xml` remove `h2`, add `org.postgresql:postgresql`, `org.liquibase:liquibase-core`, `spring-boot-testcontainers` and `org.testcontainers:postgresql` (test), and configure `liquibase-maven-plugin` (changelog, `OBSERVABILITY_DATASOURCE_*` env, `defaultSchemaName=observability`); verify `mvn -q dependency:resolve` succeeds
-- [ ] 1.2 Add datasource, JPA (`ddl-auto=validate`, `open-in-view=false`, default schema `observability`), `spring.liquibase.enabled=false` and `sentinel.retention.*` properties to `application.properties` and `application-local.properties`; verify keys match design D1/D10
+- [ ] 1.2 Add datasource (`reWriteBatchedInserts=true`), JPA (`ddl-auto=validate`, `open-in-view=false`, default schema `observability`, batching per design D7), `spring.liquibase.enabled=false` and `sentinel.retention.*` properties to `application.yaml` and `application-local.yaml`; verify keys match design D1/D7/D10
 - [ ] 1.3 Add the test image (`postgres:16` + `postgresql-16-partman`), an init script reproducing the platform pipeline (role `observability`, schema, `pg_partman` in `partman`, grants) and a Testcontainers configuration (`@ServiceConnection`, Liquibase enabled in tests only); make `ApplicationTest` and `OpenApiGenerationTest` use it; verify `mvn verify` passes
 
 ## 2. Baseline schema
@@ -14,12 +14,12 @@
 
 ## 3. Persistence model
 
-- [ ] 3.1 Implement JPA entities and Spring Data repositories (transitions `@OrderBy("id")`, no cascade remove); verify the context starts with `ddl-auto=validate`
+- [ ] 3.1 Implement JPA entities (`SEQUENCE` ids with `allocationSize` = `INCREMENT BY`, `LAZY` transitions `@OrderBy("id")`, no cascade remove) and Spring Data repositories; verify the context starts with `ddl-auto=validate` and a test inserting 200 transitions issues batched statements
 - [ ] 3.2 Add repository tests: payment key uniqueness, inbox key uniqueness on (enqueued time, key), transition read order, removed owner hides its transitions; verify they pass
 
 ## 4. Retention
 
-- [ ] 4.1 Enable scheduling and implement the row retention job (advisory lock, batched deletes, order per design D8, errors logged and not propagated); verify the job bean runs on the configured cron
+- [ ] 4.1 Enable scheduling and implement the row retention job (transaction-level advisory lock per batch, batched deletes, order per design D8, errors logged and not propagated); verify the job bean runs on the configured cron
 - [ ] 4.2 Add retention tests covering every scenario in the spec (expired/non-expired attempt, recent/old payment without children, partition drop for transitions and inbox, multi-batch backlog, failure mid-run, two instances); verify they pass
 
 ## 5. Readiness and deployment

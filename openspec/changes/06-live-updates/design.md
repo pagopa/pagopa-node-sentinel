@@ -22,7 +22,7 @@
 - **Removed:** `published`, `published_at`, `last_published_at` (one consumer per instance, see D3; `lastPublishedAt` is not read by the console), legacy `suppress_payment` and `payment_state_format`.
 
 ### D2 – Sequencing by one instance
-- Every 500 ms each instance tries `pg_try_advisory_xact_lock(<sequencer>)`; the winner locks `projection_meta`, selects up to 5000 unsequenced rows `ORDER BY id`, and assigns `sequence_no` and `aggregate_revision` in one transaction.
+- Every 500 ms each instance tries `pg_try_advisory_xact_lock(<sequencer>)` inside the sequencing transaction; the winner locks `projection_meta`, selects up to 5000 unsequenced rows `ORDER BY id`, and assigns `sequence_no` and `aggregate_revision` in one transaction.
 - Rows of the same payment are ordered by `id` because of the per-payment lock; rows of different payments are sequenced in commit order, because only committed rows are visible.
 - **Simplification:** the legacy time budget, lock and statement timeouts and the "skip if meta busy" branch are removed.
 
@@ -38,7 +38,8 @@
 - The aggregate projection functions are shared with `observability-query-api`, so snapshot and delta agree.
 
 ### D5 – SSE transport
-- Spring MVC `SseEmitter`, one per subscriber, no timeout; virtual threads for sending; header `X-Accel-Buffering: no`; heartbeat comment every 15 s.
+- Spring MVC `SseEmitter`, one per subscriber, no timeout; virtual threads for sending; header `X-Accel-Buffering: no`; heartbeat comment every 15 s. `GET /api/events` requires role `Reader`.
+- Through APIM: the SSE operation policy of `01-platform-hardening` D2 forwards without buffering and with a long timeout; the heartbeat keeps the connection alive across APIM and HAProxy idle timeouts.
 - Replay history: bounded in-memory deque per instance (100 events / 5 min). The event id is opaque: Base64 of (aggregate revision, scope hash). An unknown id (other instance, restart) returns `410` with `resync`.
 
 ## Risks / Trade-offs

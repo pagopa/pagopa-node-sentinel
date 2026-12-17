@@ -58,11 +58,14 @@ The service runs with `spring.liquibase.enabled=false` and `ddl-auto=validate`. 
 | `recipient.expires_at` | nullable | NOT NULL (`first_seen_at + 60d`) | Deterministic retention |
 | `ingestion_inbox.event_hub` | 128, then altered to 512 | 512 | Folds the legacy change into the baseline |
 | `ingestion_anomaly.payment_token` | always `null` | populated | The token is visible to all operators |
+| Ids | JPA defaults | one `SEQUENCE` per table, `INCREMENT BY 50` | Matches `allocationSize = 50`; `IDENTITY` disables Hibernate insert batching |
+| `current_state` indexes on `payment`, `attempt`, `recipient` | present | **dropped** | `current_state` changes ~15 times per attempt: an index on it prevents HOT updates and multiplies write I/O. State filters run on the rows already selected by the window or the key; re-added as a composite index only if the `05` performance test needs it |
+| `fillfactor` | default (100) | 80 on `payment`, `attempt`, `recipient` | Free space in each page keeps in-place (HOT) updates of state and flags possible |
 
 Unchanged from the legacy schema:
 - column sizes: PA 11, NAV 18, token 128, ids 64, state 32, trigger 512;
 - `payment` → `attempt` / `recipient` foreign keys with `ON DELETE CASCADE`;
-- the indexes on state, psp, canale, stazione, token, `expires_at`, `attempt_started_at`, the anomaly key and time.
+- the indexes on psp, canale, stazione (set once, so they do not block HOT updates), token, `expires_at`, `attempt_started_at`, the anomaly key and time.
 
 New indexes: `(transition_at, <owner id>)` on each transition table, used by the window queries (index-only "active in window" lookups).
 
@@ -103,13 +106,17 @@ Appends for one entity are serialized by the per-payment row lock held by the re
 ### D7 – JPA with Spring Data
 
 - Entities: `Payment`, `Attempt`, `Recipient`, and one transition entity per type.
-- Transitions are mapped as `@OneToMany` with `@OrderBy("id")`, without cascade remove.
-- Settings: `ddl-auto=validate` and `open-in-view=false`.
+- Transitions are mapped as `@OneToMany(fetch = LAZY)` with `@OrderBy("id")`, without cascade remove; use cases load them with fetch joins.
+- Ids: `@SequenceGenerator(allocationSize = 50)` on the table sequence.
+- Settings: `ddl-auto=validate`, `open-in-view=false`, `hibernate.jdbc.batch_size=200`, `order_inserts=true`, `order_updates=true`; JDBC URL with `reWriteBatchedInserts=true` (batches become multi-row inserts).
+- SQL that JPQL cannot express (upserts, `FOR UPDATE` in key order, aggregations, batched deletes) is written as native `@Query` methods returning records or projections.
 
 ### D8 – Retention job
 
-- Triggered by `@Scheduled(cron = "${sentinel.retention.cron:0 0 * * * *}")`, run by one instance (`pg_try_advisory_lock`).
+- Triggered by `@Scheduled(cron = "${sentinel.retention.cron:0 0 * * * *}")`.
 - Native batched deletes, one transaction per batch, in this order: attempts, recipients, payments without children, anomalies. Transitions and inbox are handled by partition drop (D6).
+- Each batch transaction first takes `pg_try_advisory_xact_lock(<retention>)`; if another instance holds it, this instance ends its run. The lock is released by commit or rollback, so a failure can never leave it held by a pooled connection. Two instances may alternate between batches: harmless, each batch deletes only rows already expired.
+- **Alternative rejected:** session-level `pg_try_advisory_lock` held for the whole run. If the unlock is skipped (exception, timeout), the lock stays on a connection returned to the Hikari pool and the job never runs again on any instance.
 
 ### D9 – Tests on real PostgreSQL
 

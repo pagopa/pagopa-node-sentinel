@@ -28,6 +28,6 @@ Nodo Sentinel builds its payment projection from Registro Eventi (RE) state-chan
 
 - Dependencies: `azure-messaging-eventhubs`, `azure-messaging-eventhubs-checkpointstore-blob`.
 - New changeset `0002-re-ingestion.sql` (`ingestion_partition`).
-- Helm: `OBSERVABILITY_RE_INGESTION`, `OBSERVABILITY_EVENTHUB_NAME`, `OBSERVABILITY_EVENTHUB_CONSUMER_GROUP`, `OBSERVABILITY_CHECKPOINT_CONTAINER`, and the secrets `OBSERVABILITY_EVENTHUB_CONNECTION_STRING` and `OBSERVABILITY_CHECKPOINT_STORAGE_CONNECTION_STRING`.
+- Helm: `OBSERVABILITY_RE_INGESTION`, `OBSERVABILITY_EVENTHUB_NAMESPACE`, `OBSERVABILITY_EVENTHUB_NAME`, `OBSERVABILITY_EVENTHUB_CONSUMER_GROUP`, `OBSERVABILITY_CHECKPOINT_BLOB_ENDPOINT`, `OBSERVABILITY_CHECKPOINT_CONTAINER`; no connection-string secrets (workload identity).
 - Depends on `observability-store`.
 

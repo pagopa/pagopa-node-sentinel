@@ -27,6 +27,6 @@ Both features exist in legacy, but they are spread over many classes (`re/` has 
 
 - Two read-only PostgreSQL datasources (Online NDP001, NDP004), each with its own enable flag.
 - Dependencies: `com.microsoft.azure.kusto:kusto-data`, `azure-identity`.
-- Helm env and secrets for the Online datasources and Data Explorer (client id, secret, tenant).
+- Helm env and Key Vault secrets for the Online datasources; Data Explorer reached with the workload identity (no secret).
 - Audit of these actions is added by `operator-audit`.
 

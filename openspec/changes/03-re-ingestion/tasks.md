@@ -2,7 +2,7 @@
 
 ## 1. Setup
 
-- [ ] 1.1 Add `azure-messaging-eventhubs` and `azure-messaging-eventhubs-checkpointstore-blob` to `pom.xml` and the `sentinel.ingestion.*` properties (design D7); verify `mvn compile`
+- [ ] 1.1 Add `azure-messaging-eventhubs`, `azure-messaging-eventhubs-checkpointstore-blob` and `azure-identity` to `pom.xml` and the `sentinel.ingestion.*` properties (design D7); verify `mvn compile`
 - [ ] 1.2 Add changeset `0002-re-ingestion.sql` (`ingestion_partition`) and its entity; verify the migration test passes
 
 ## 2. Pure domain
@@ -12,7 +12,7 @@
 
 ## 3. Projection writer
 
-- [ ] 3.1 Implement the batch transaction (inbox claim, payment creation, ordered payment locks, design D1) with tests for duplicate redelivery, concurrent batches touching the same payments and no deadlock; verify the tests pass
+- [ ] 3.1 Implement the batch transaction (native `unnest` inbox claim and payment creation, ordered payment locks, design D1/D8) with tests for duplicate redelivery, concurrent batches touching the same payments and no deadlock; verify they pass
 - [ ] 3.2 Implement logical, attempt and recipient application (creation, inference, in-place correction of late events, dimension acquisition, revision increment, `att_`/`rcp_` ids, `recorded_at`) with Testcontainers tests for every spec scenario; verify the tests pass
 - [ ] 3.3 Implement anomaly recording for all types, including the payment token; verify one test per type
 
@@ -29,7 +29,7 @@
 ## 6. Performance, deployment and docs
 
 - [ ] 6.1 Add a k6/Event Hubs load scenario in `performance-test/` (3.5k ev/s sustained, 5k ev/s catch-up, ingestion lag < 60 s); verify it runs and record the chosen batch size
-- [ ] 6.2 Add the Event Hubs env vars and secrets to `helm/values-{dev,uat,prod}.yaml`; verify `helm template`
+- [ ] 6.2 Add the Event Hubs and checkpoint env vars to `helm/values-{dev,uat,prod}.yaml` (no secrets, workload identity per design D7); record the hub partition count and request the consumer group `nodo-sentinel` and the identity role assignments; verify `helm template` and a dev start that claims partitions
 - [ ] 6.3 Document ingestion configuration and behaviour on failure in `README.md`
 
 ## Workflow follow-up

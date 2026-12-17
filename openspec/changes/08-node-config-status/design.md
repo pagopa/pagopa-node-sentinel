@@ -24,6 +24,7 @@
 
 ### D3 – Parallel cache-version calls
 - The calls run on virtual threads (`Executors.newVirtualThreadPerTaskExecutor`), each bounded by `sentinel.monitoring.timeout=6s`.
+- Bulkhead: the service methods calling api-config and nodo-monitoring carry `@ConcurrencyLimit` (Spring Framework, enabled in `01-platform-hardening` D7), so a slow upstream cannot pile up requests; both endpoints require role `Reader`.
 - Nodes are configured as a list (`sentinel.monitoring.nodes[i].name|target|subscription-key`). Adding NDP002 later is then a configuration change only.
 
 ## Risks / Trade-offs

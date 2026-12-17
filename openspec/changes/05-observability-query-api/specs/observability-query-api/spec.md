@@ -7,7 +7,7 @@ Defines the console read API of Nodo Sentinel for real-time monitoring (windows 
 ## ADDED Requirements
 
 ### Requirement: API conventions
-All endpoints SHALL be served under `/api`, return JSON with UTC ISO-8601 timestamps, and set `Cache-Control: no-store`. Errors SHALL have body `{code, message}`. An unknown, repeated or invalid query parameter SHALL return 400 `INVALID_REQUEST`.
+All endpoints SHALL be served under `/api`, require role `Reader`, return JSON with UTC ISO-8601 timestamps, and set `Cache-Control: no-store`. Errors SHALL be RFC 9457 problem documents with a `code` field (`api-access`). An unknown, repeated or invalid query parameter SHALL return 400 `INVALID_REQUEST`.
 
 #### Scenario: Unknown parameter
 - **WHEN** a client calls `GET /api/payments?foo=1`
@@ -69,6 +69,10 @@ Aggregate endpoints SHALL accept at most one of `serviceIdentifier`, `psp`, `can
 #### Scenario: Snapshot of the system
 - **WHEN** the window contains 2 payments with 3 attempts, one in `PAYMENT_UNKNOWN`
 - **THEN** counts are payments 2 and attempts 3, and unresolved is payments 1 and attempts 1
+
+#### Scenario: Selected sections
+- **WHEN** `GET /api/overview?sections=counts,trends` is called
+- **THEN** only the counts and trends sections (plus freshness and revision) are computed and returned; an unknown section name returns 400 `INVALID_REQUEST`; without `sections` every section is returned
 
 ### Requirement: Trend buckets
 Traffic (started attempts, of which with estimated start) and transition trends (by entity, state and basis) SHALL be bucketed by 1 minute for windows up to 1 hour and by 15 minutes beyond. Transitions with basis `ANOMALY` SHALL be excluded from trends.
@@ -154,8 +158,17 @@ The overview SHALL report requests, responses and warnings per service identifie
 - **THEN** the difference is 1 and the token without an outcome appears in the breakdown
 
 ### Requirement: Bounded reads
-Aggregates SHALL be computed by the database over the window only (at most 24 hours), and lists SHALL read at most one page plus one row per request. Identical aggregate requests SHALL be served from a cache for at most 5 seconds.
+Aggregates SHALL be computed by the database over the window only (at most 24 hours), and lists SHALL read at most one page plus one row per request. Identical aggregate requests SHALL be served from a cache for at most 5 seconds. Aggregate queries SHALL be bounded in duration and in concurrency, so that dashboard load never prevents ingestion from getting database connections; a query over its time limit SHALL return 503 `QUERY_TIMEOUT`.
 
 #### Scenario: Repeated overview
 - **WHEN** two operators request the same overview within 5 seconds
 - **THEN** the database computes it once
+
+#### Scenario: Concurrent identical requests
+- **WHEN** two identical overview requests arrive at the same instant on the same instance
+- **THEN** the database computes it once and both receive the result
+
+#### Scenario: Query too slow
+- **WHEN** an aggregate query exceeds its time limit
+- **THEN** the query is cancelled in the database and the response is 503 `QUERY_TIMEOUT`
+

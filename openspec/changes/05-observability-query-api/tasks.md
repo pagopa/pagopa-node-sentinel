@@ -2,7 +2,7 @@
 
 ## 1. Common API layer
 
-- [ ] 1.1 Implement `QueryParams` (strict validation, 24-hour window, filters, aggregate policy, window-or-exact-key rule for lists), the error advice (`{code,message}`) and the `no-store` filter, with unit and web tests; verify they pass
+- [ ] 1.1 Implement `QueryParams` (strict validation, 24-hour window, filters, `sections`, aggregate policy, window-or-exact-key rule for lists), the query error codes on the `01` advice and the `no-store` filter, with unit and web tests (including 403 without `Reader`); verify they pass
 - [ ] 1.2 Implement the stateless keyset cursor (design D4) with tests for round trip, tampering and query mismatch; verify they pass
 
 ## 2. Lists, detail, service identifiers
@@ -15,7 +15,8 @@
 ## 3. Aggregates
 
 - [ ] 3.1 Implement the shared "active in window" predicate and the SQL overview sections (design D2), including primitive counters, freshness and nearest-rank durations, with characterization tests on a fixture projection; verify they pass
-- [ ] 3.2 Add the 5-second snapshot cache (design D3) with a test showing one database computation for two identical requests; verify it passes
+- [ ] 3.2 Add the 5-second single-flight snapshot cache (design D3) with tests showing one database computation for two identical sequential and two identical concurrent requests; verify they pass
+- [ ] 3.2.1 Add the concurrency limit and query timeout on aggregate sections (design D3.1) with tests: excess concurrent requests wait or are rejected as configured, a slow query returns 503 `QUERY_TIMEOUT`; verify they pass
 - [ ] 3.3 Implement the creditor endpoints (`/creditors`, `/creditors/{pa}`, `/creditors/{pa}/stations`) with tests for sorting and pagination; verify they pass
 - [ ] 3.4 Implement `GET /api/analytics/activations-outcomes` (design D6) with a characterization test; verify it passes
 

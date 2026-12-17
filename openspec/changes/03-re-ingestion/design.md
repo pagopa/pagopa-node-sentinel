@@ -57,7 +57,16 @@ Admitted interface REQ/RESP events go to a `PrimitiveEventHandler` port, called 
 
 ### D7 – Configuration
 
-`sentinel.ingestion.enabled`, `connection-string`, `event-hub-name`, `consumer-group`, `checkpoint.storage-connection-string`, `checkpoint.container`, `batch-size=200`, `batch-attempts=3`, `stuck-threshold=2m`, `freshness.delayed-threshold=60s`, `freshness.gap-threshold=300s`.
+`sentinel.ingestion.enabled`, `fully-qualified-namespace`, `event-hub-name`, `consumer-group`, `checkpoint.blob-endpoint`, `checkpoint.container`, `batch-size=200`, `batch-attempts=3`, `stuck-threshold=2m`, `freshness.delayed-threshold=60s`, `freshness.gap-threshold=300s`.
+
+- Event Hubs and the checkpoint Blob container are reached with the pod workload identity (`DefaultAzureCredential`); no connection-string secrets. The identity needs `Azure Event Hubs Data Receiver` on the hub and `Storage Blob Data Contributor` on the container.
+
+### D8 – Runtime on a single deployment
+
+- Dedicated consumer group `nodo-sentinel` (the legacy consumer keeps its own until cutover).
+- Load balancing strategy `GREEDY`: after a scale event an instance claims its share of partitions at once instead of one per cycle, which shortens the ingestion pause during rebalancing. Helm keeps a stable `minReplica` and a long scale-down cooldown (`01-platform-hardening` D9) to make rebalancing rare.
+- Instances that own no partition (more replicas than partitions) still serve the API; the partition count of the hub is a prerequisite to read before sizing `maxReplica`.
+- Writes use Spring Data JPA with Hibernate batching (`02-observability-store` D7). The inbox claim and payment creation are native `INSERT ... SELECT unnest(:keys) ... ON CONFLICT DO NOTHING RETURNING` queries (one round trip per batch); payment locks are a native `SELECT ... ORDER BY pa_fiscal_code, notice_number FOR UPDATE`.
 
 ## Risks / Trade-offs
 

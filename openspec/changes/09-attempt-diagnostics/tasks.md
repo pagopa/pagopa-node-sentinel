@@ -14,6 +14,7 @@
 
 ## 3. Deployment and docs
 
-- [ ] 3.1 Add the Online and Data Explorer env/secrets to helm (RE disabled in every environment); verify `helm template`
-- [ ] 3.2 Write the RE pre-activation checklist in `README.md`
+- [ ] 3.1 Add the Online env/Key Vault secrets and the Data Explorer endpoint to helm (RE disabled in every environment), request the identity viewer role on ADX; verify `helm template`
+- [ ] 3.2 Verify with web tests that both endpoints return 403 to a `Reader` and succeed for an `Operator`
+- [ ] 3.3 Write the RE pre-activation checklist in `README.md`
 

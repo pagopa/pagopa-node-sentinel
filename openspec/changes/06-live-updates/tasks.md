@@ -19,5 +19,5 @@
 
 ## 4. Docs
 
-- [ ] 4.1 Document the SSE protocol (scopes, events, replay, multi-instance behaviour) in `README.md` and check that APIM/HAProxy do not buffer `text/event-stream`
+- [ ] 4.1 Document the SSE protocol (scopes, events, replay, multi-instance behaviour) in `README.md`; verify on dev through APIM and HAProxy that events arrive unbuffered and a stream idle for 5 minutes stays open thanks to the heartbeat
 
