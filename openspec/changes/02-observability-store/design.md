@@ -7,7 +7,7 @@
   - `src/main/resources/db/observability/changes/0001..0012`;
   - `ProjectionRepository#sweepExpired`, `RetentionCleaner`, `IngestionProjectionWriter`;
   - `.github/workflows/05_db_migration_with_github_runner.yml`.
-- The current project is a Spring Boot 4 / Java 25 skeleton with `spring-boot-starter-data-jpa` and H2. It has no persistence code.
+- The current project is a Spring Boot 4 / Java 25 skeleton without persistence: `01-platform-hardening` removed H2 and `spring-boot-starter-data-jpa`, which this change reintroduces with PostgreSQL.
 - Target: PostgreSQL 16.15 (new database). Volumes: ~4M attempts/day, ~20M state transitions/day, 60-day retention.
 - The service scales horizontally (the DR phase-1 single pod is a limit to overcome): every scheduled job that must run once is guarded by a PostgreSQL advisory lock.
 
