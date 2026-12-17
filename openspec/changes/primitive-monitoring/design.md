@@ -19,10 +19,11 @@
 - `primitive_warning`: indexed on (primitive, `called_at`).
 - **Fix:** `pa_fiscal_code` was `varchar(64)` in legacy.
 
-### D2 – Ingestion inside the event transaction
-- The call row is created with `INSERT ... ON CONFLICT DO NOTHING`, then locked with `SELECT ... FOR UPDATE`.
-- Counter deltas are applied through `INSERT ... ON CONFLICT DO UPDATE SET requests = requests + ?, ...`, in a fixed key order so that concurrent writers cannot deadlock.
-- Everything happens in the same transaction as the inbox claim of `re-ingestion`.
+### D2 – Ingestion inside the batch transaction
+- The handler runs inside the batch transaction of `re-ingestion` (batches of up to 200 events per partition).
+- Call rows are created with `INSERT ... ON CONFLICT DO NOTHING`, then locked with `SELECT ... FOR UPDATE`, in (`session_id`, `tipo_evento`) order.
+- Counter deltas are first summed in memory per counter key for the whole batch, then applied with one `INSERT ... ON CONFLICT DO UPDATE SET requests = requests + ?, ...` per key, in key order. Concurrent instances therefore touch each hot counter row once per batch and cannot deadlock.
+- **Rationale:** the legacy freeze came from hot rows updated once per event; one upsert per key per batch keeps lock time short.
 
 ### D3 – Sweeper
 - `@Scheduled(fixedDelay = 2s)`.
@@ -39,6 +40,7 @@ The `observability-store` retention job gains three steps: `primitive_count` old
 
 ## Risks / Trade-offs
 
-- [High volume of interface events] → Upserts are cheap; the inbox for primitive events keeps only 1 day. Throughput is measured in the performance test.
+- [High volume of interface events] → One upsert per counter key per batch; throughput is measured in the `re-ingestion` performance test.
+- [Counter and warning tables grow over 60 days] → Same retention as the other tables (decision 19); to be reduced if their size grows too much.
 - [Requests whose response never arrives keep a call row for up to 5 minutes] → This bounds the table to roughly 5 minutes of traffic.
 

@@ -17,16 +17,16 @@ When enabled by configuration, the service SHALL consume the RE event hub with a
 
 ### Requirement: Checkpoint after commit
 
-A partition checkpoint SHALL advance only after the event has been fully processed and its database transaction committed.
+A partition checkpoint SHALL advance only after the events up to it have been fully processed and their database transaction committed.
 
 #### Scenario: Crash between commit and checkpoint
 
-- **WHEN** the service stops after committing an event but before checkpointing it
-- **THEN** the event is redelivered after restart and its reprocessing changes nothing
+- **WHEN** the service stops after committing a batch but before checkpointing it
+- **THEN** the batch is redelivered after restart and its reprocessing changes nothing
 
 ### Requirement: No event skipped on failure
 
-When processing an event fails for a transient reason (for example, the database is unavailable), the service SHALL retry the same event with backoff. It SHALL NOT process or checkpoint later events of that partition until the event succeeds. While a partition has been stuck longer than a configured threshold, readiness SHALL report `DOWN`.
+When processing fails for a transient reason (for example, the database is unavailable), the service SHALL retry with backoff. It SHALL NOT process or checkpoint later events of that partition until the failed events succeed. While a partition owned by an instance has been stuck longer than a configured threshold, the readiness of that instance SHALL report `DOWN`.
 
 #### Scenario: Database outage
 
@@ -36,7 +36,7 @@ When processing an event fails for a transient reason (for example, the database
 #### Scenario: Stuck partition
 
 - **WHEN** an event keeps failing beyond the stuck threshold
-- **THEN** `/actuator/health/readiness` returns `DOWN`
+- **THEN** `/actuator/health/readiness` of the instance owning the partition returns `DOWN`
 
 ### Requirement: Unparseable events
 
@@ -63,11 +63,11 @@ An event SHALL be projected only when `esito` is `CAMBIO_STATO`, `categoriaEvent
 
 ### Requirement: Deduplication
 
-Every admitted event SHALL be recorded in the inbox under its `uniqueId`. When `uniqueId` is missing or longer than 128 characters, the key SHALL be a hash of event hub, partition and sequence number. An event whose key is already in the inbox SHALL be a no-op. Projected-event entries SHALL expire after 60 days.
+Every admitted event SHALL be recorded in the inbox under its Event Hubs enqueued time and its `uniqueId`. When `uniqueId` is missing or longer than 128 characters, the key SHALL be a hash of event hub, partition and sequence number. An event whose key is already in the inbox SHALL be a no-op.
 
 #### Scenario: Redelivered event
 
-- **WHEN** an event with an already recorded `uniqueId` arrives
+- **WHEN** an event with an already recorded `uniqueId` is redelivered
 - **THEN** the projection is unchanged and no anomaly is recorded
 
 ### Requirement: Correlation key validation
@@ -239,14 +239,33 @@ Each anomaly SHALL record its type (`MISSING_KEYS`, `UNKNOWN_STATE`, `NONEXISTEN
 
 ### Requirement: Ingestion freshness
 
-The service SHALL maintain a freshness indicator with: last processed time, lag (now minus the enqueued time of the last processed event), and status. The status SHALL be `CURRENT` when lag is at most the delayed threshold (default 60 s), `DELAYED` above it, and `GAP` when no event has been processed for longer than the gap threshold (default 300 s) or a partition is stuck. When the status leaves `CURRENT`, `gapsDetected` SHALL be set.
+The service SHALL maintain, across all instances, a freshness indicator with: status, lag in seconds (now minus the enqueued time of the oldest last-processed event among partitions), last processed time and observation time. The status SHALL be `CURRENT` when lag is at most the delayed threshold (default 60 s), `DELAYED` above it, and `GAP` when no event has been processed for longer than the gap threshold (default 300 s) or any partition is stuck.
 
 #### Scenario: Consumer behind
 
-- **WHEN** the last processed event was enqueued 120 s ago
+- **WHEN** the last processed event of a partition was enqueued 120 s ago and the others are current
 - **THEN** the freshness status is `DELAYED` with lag 120
 
 #### Scenario: No events
 
 - **WHEN** no event has been processed for 10 minutes
 - **THEN** the freshness status is `GAP`
+
+#### Scenario: Stuck partition on another instance
+
+- **WHEN** a partition owned by another instance is stuck
+- **THEN** every instance reports freshness `GAP`
+
+### Requirement: Batch processing
+
+The service SHALL process the events of a partition in batches of at most a configured size (default 200) in one transaction. Within a batch, events SHALL be applied in partition order, and payment locks SHALL be acquired in payment key order. When a batch keeps failing after the configured attempts, its events SHALL be processed one per transaction, so that a single failing event is isolated and only that event blocks the partition.
+
+#### Scenario: Batch committed
+
+- **WHEN** a batch of 200 valid events is processed
+- **THEN** all 200 changes are committed together and the checkpoint moves to the last event
+
+#### Scenario: One failing event
+
+- **WHEN** one event of a batch fails permanently
+- **THEN** the events before it are committed and checkpointed, and the partition retries the failing event

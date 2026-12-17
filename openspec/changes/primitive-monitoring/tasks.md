@@ -7,7 +7,7 @@
 ## 2. Counting
 
 - [ ] 2.1 Port `PrimitiveAdmission` and `PrimitiveDirection` with unit tests (admission rules, direction cases); verify they pass
-- [ ] 2.2 Implement the `PrimitiveEventHandler` (inbox claim with a 1-day expiry, call pairing, counter upserts, `MISSING_EVENT_TIME`) with tests for request/response in both orders, duplicates and a slow response; verify they pass
+- [ ] 2.2 Implement the `PrimitiveEventHandler` (call pairing, per-batch counter aggregation and ordered upserts, `MISSING_EVENT_TIME`) with tests for request/response in both orders, duplicates and a slow response; verify they pass
 
 ## 3. Sweeper
 

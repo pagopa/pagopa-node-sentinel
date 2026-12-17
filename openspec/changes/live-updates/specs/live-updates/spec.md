@@ -21,17 +21,17 @@ Outbox rows SHALL receive a global sequence number and an aggregate revision in 
 - **THEN** the change of B has a lower sequence than the change of A
 
 ### Requirement: Publication
-The service SHALL publish pending sequenced rows at least every second, in sequence order, coalescing one batch into at most one `aggregate.delta` per subscriber. It SHALL then mark the rows as published and record the last publication time. Rows published but not marked (crash) MAY be published again; clients discard them by revision.
+Every instance SHALL deliver sequenced rows to its subscribers at least every second, in sequence order, coalescing one read batch into at most one event per subscriber. Rows MAY be delivered again after a restart; clients discard them by revision.
 
 #### Scenario: Latency
 - **WHEN** an event changes a payment
-- **THEN** subscribers of that payment receive the delta within a few seconds
+- **THEN** subscribers of that payment receive the delta within a few seconds, whatever instance they are connected to
 
 ### Requirement: Event stream endpoint
-`GET /api/events` SHALL open an SSE stream (`text/event-stream`) for one `scope`: `payment` (`paFiscalCode`, `noticeNumber`), `payment-list` (`keys`: up to 100 distinct `PA:NAV` pairs), `overview` (window and filters as the overview, `live` allowed), `creditor` (`paFiscalCode` and window), `station` (`paFiscalCode`, `stazione` and window). An invalid scope or parameter SHALL return 400 `INVALID_REQUEST`.
+`GET /api/events` SHALL open an SSE stream (`text/event-stream`) for one `scope`: `payment` (`paFiscalCode`, `noticeNumber`), `payment-list` (`keys`: up to 100 distinct `PA:NAV` pairs), `creditor-list` (`keys`: up to 100 distinct creditor fiscal codes), `overview` (window and filters as the overview, `live` allowed), `creditor` (`paFiscalCode`, window and filters). An invalid scope or parameter SHALL return 400 `INVALID_REQUEST`.
 
 #### Scenario: Invalid scope
-- **WHEN** a client opens `GET /api/events?scope=foo`
+- **WHEN** a client opens `GET /api/events?scope=station`
 - **THEN** the response is 400 `INVALID_REQUEST`
 
 #### Scenario: Duplicate key
@@ -53,17 +53,21 @@ Subscribers whose scope contains a changed payment SHALL receive `payment.delta`
 - **THEN** the subscriber receives a `payment.delta` whose attempt change lists the `PAID` transition and the new revision
 
 ### Requirement: Aggregate delta
-Subscribers of `overview`, `creditor` and `station` scopes SHALL receive `aggregate.delta` with signed additive differences of every aggregate section (counts, state counts, unresolved, matrices, traffic, transition trends, anomalies, primitive counters, and durations as a full replacement), restricted to their window and filters, together with the current freshness. Changes outside the scope SHALL produce no event.
+Subscribers of `overview` and `creditor` scopes SHALL receive `aggregate.delta` with signed additive differences of every aggregate section (counts, state counts, unresolved, matrices, traffic, transition trends, anomalies, primitive counters), restricted to their window and filters, together with the current freshness. Durations SHALL be sent as `durationSnapshot`, a full replacement, at most every 10 seconds. Changes outside the scope SHALL produce no event.
 
 #### Scenario: Count moves between states
 - **WHEN** an attempt inside an overview window moves from `PAYING` to `PAID`
 - **THEN** the overview subscriber receives `attemptStates` with `PAYING` -1 and `PAID` +1
 
 ### Requirement: List changed
-Subscribers of `overview`, `creditor` and `station` scopes SHALL receive `list.changed`, at most once per publication batch, when a payment matching their scope was created, changed or removed, so that the client can refresh the lists it shows.
+Subscribers of `payment-list` SHALL receive `list.changed`, at most once per delivery batch, when one of their payments changes or is removed. Subscribers of `creditor-list` SHALL receive it when a payment of one of their creditors is created, changed or removed. The event SHALL carry no payment data.
 
-#### Scenario: New matching payment
-- **WHEN** a new payment matching an overview subscriber's filters is created
+#### Scenario: Watched payment changes
+- **WHEN** a payment listed in a `payment-list` subscription receives a new attempt transition
+- **THEN** that subscriber receives one `list.changed`
+
+#### Scenario: Creditor activity
+- **WHEN** a new payment of a creditor listed in a `creditor-list` subscription is created
 - **THEN** that subscriber receives one `list.changed`
 
 ### Requirement: Heartbeat
@@ -74,20 +78,19 @@ The service SHALL send an SSE comment heartbeat every 15 seconds on every open s
 - **THEN** the client receives at least one heartbeat
 
 ### Requirement: Replay on reconnection
-Each event SHALL carry an opaque id. On reconnection with `Last-Event-ID` and the same scope, the service SHALL replay the missed events when they are among the last 100 events and less than 5 minutes old, then send `ready`. Otherwise it SHALL return 410 `SSE_CURSOR_EXPIRED` with `resync: true`. A cursor issued for a different scope SHALL return 400.
+Each event SHALL carry an opaque id. On reconnection with `Last-Event-ID` and the same scope, the instance SHALL replay the missed events when they are among its last 100 events and less than 5 minutes old, then send `ready`. Otherwise it SHALL return 410 `SSE_CURSOR_EXPIRED` with `resync: true`. A cursor issued for a different scope SHALL return 400.
 
 #### Scenario: Short disconnection
-- **WHEN** a client reconnects 10 s later with its last event id
+- **WHEN** a client reconnects 10 s later to the same instance with its last event id
 - **THEN** it receives the missed events in order, then `ready`
 
-#### Scenario: Restarted service
-- **WHEN** a client reconnects after a service restart with an old event id
+#### Scenario: Other instance or restart
+- **WHEN** a client reconnects with an event id unknown to the instance
 - **THEN** the response is 410 `SSE_CURSOR_EXPIRED` with `resync: true`
 
 ### Requirement: Outbox retention
-Published outbox rows SHALL be removed 1 day after publication.
+Outbox rows SHALL be removed 1 day after their creation, by dropping daily partitions.
 
-#### Scenario: Old published row
-- **WHEN** retention runs and a row was published 2 days ago
-- **THEN** the row is removed
-
+#### Scenario: Old outbox partition
+- **WHEN** partition maintenance runs and an outbox partition is 2 days old
+- **THEN** the partition is dropped

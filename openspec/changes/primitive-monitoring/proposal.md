@@ -9,7 +9,8 @@ DR use case 8 asks for the volume of SOAP/REST primitives by service and directi
 - Count every RE interface `REQ`/`RESP` pair, correlated by (`sessionId`, `tipoEvento`), in per-minute counters by service identifier, primitive, direction, PSP, channel and station.
 - Flag a call as warning, exactly once, when its response arrives more than 10 s after the request, or does not arrive within 10 s. Keep the request attributes of each warning for a detail list.
 - Expose `GET /api/overview/primitive-warnings`.
-- Retention: counters and warnings 60 days; transient call rows 5 minutes; primitive inbox entries 1 day.
+- Retention: counters and warnings 60 days; transient call rows 5 minutes. Inbox entries follow the common inbox retention.
+- **Simplified:** counter deltas are summed per batch and upserted once per key.
 - **Removed:** the creditor-restricted caller rule (no roles in this phase).
 - **Simplified:** the sweeper uses `FOR UPDATE SKIP LOCKED` batches with no custom lock or transaction timeouts.
 

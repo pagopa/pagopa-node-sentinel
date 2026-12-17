@@ -18,7 +18,7 @@ An RE event SHALL be counted as a primitive leg when `categoriaEvento` is `INTER
 - **THEN** it is not counted
 
 ### Requirement: Primitive deduplication
-Primitive events SHALL be deduplicated through the ingestion inbox like projected events, with entries expiring after 1 day. A second leg of the same kind for the same (`sessionId`, `tipoEvento`) SHALL be ignored.
+Primitive events SHALL be deduplicated through the ingestion inbox like projected events. A second leg of the same kind for the same (`sessionId`, `tipoEvento`) SHALL be ignored.
 
 #### Scenario: Duplicate request
 - **WHEN** two `REQ` events with different `uniqueId` but the same `sessionId` and `tipoEvento` arrive
@@ -68,7 +68,7 @@ For each warning, the service SHALL keep the request time, service identifier, p
 - **THEN** a warning detail with the request attributes exists
 
 ### Requirement: Warning list endpoint
-`GET /api/overview/primitive-warnings` SHALL return the warning details of one `primitive` (required) in the window [`from`, `to`) (default last hour, at most 60 days, optional `live`), filtered by `serviceIdentifier`, `psp`, `canale` and `stazione`. Results SHALL be sorted newest first and paginated with `pageSize` (default 20, max 100) and an opaque `cursor`. List and counters SHALL use the same window and filters.
+`GET /api/overview/primitive-warnings` SHALL return the warning details of one `primitive` (required) in the window [`from`, `to`) (default last hour, at most 24 hours, optional `live`), filtered by `serviceIdentifier`, `psp`, `canale` and `stazione`. Results SHALL be sorted newest first and paginated with `pageSize` (default 20, max 100) and an opaque `cursor`. List and counters SHALL use the same window and filters.
 
 #### Scenario: List matches counter
 - **WHEN** the overview reports 3 warnings for `sendPaymentOutcome` in a window
@@ -84,4 +84,3 @@ Counters and warning details SHALL be removed 60 days after their minute or requ
 #### Scenario: Old counters
 - **WHEN** retention runs and a counter minute is older than 60 days
 - **THEN** the counter is removed
-

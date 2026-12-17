@@ -2,57 +2,66 @@
 
 ## Context
 
-- Requirements: `specs/re-ingestion/spec.md`. Store: change `observability-store`.
+- Requirements: `specs/re-ingestion/spec.md`. Store: change `observability-store`. Decisions: `design-review/decisions.md` (8, 10, 21).
 - Legacy sources to port: `ingestion/AdmissionFilter`, `ReMessage`, `EventTime`, `PaymentFsm`, `ReIngestionService`, `IngestionProjectionWriter` (without the outbox and sync parts), `ReEventHubConsumer`. The legacy FSM tests are the characterization baseline.
-- The legacy writer also writes the outbox. That part moves to `live-updates`.
+- Target load: ~60M RE events/day, ~700 ev/s average, ~3.5k ev/s design peak, ~5k ev/s catch-up. The service runs with several instances; Event Hubs assigns each partition to one instance.
 
 ## Goals / Non-Goals
 
-**Goals:** same projection results as legacy for every FSM case, no event loss, real freshness.
+**Goals:** same projection results as legacy for every FSM case, no event loss, real freshness, throughput for the design peak.
 
 **Non-Goals:** outbox and SSE (`live-updates`); primitive counting (`primitive-monitoring`, which plugs into the hand-off defined here); Online sync.
 
 ## Decisions
 
-### D1 – Blocking retry inside the partition handler
-The Event Hubs `EventProcessorClient` delivers the events of one partition sequentially. On a transient failure, the handler retries the same event in place with exponential backoff (1 s → 30 s max) and never returns until it succeeds. Since the handler does not return, later events are not processed and no later checkpoint can skip the failed one.
-- A `HealthIndicator` in the readiness group reports `DOWN` when any partition has been retrying longer than `observability.ingestion.stuck-threshold` (default 2 min).
-- **Alternative rejected:** stop and restart the processor on error. It adds more state, and the SDK may rebalance partitions in the meantime.
+### D1 – Batch processing per partition
+
+- The `EventProcessorClient` delivers batches per partition (`maxBatchSize` = `observability.ingestion.batch-size`, default 200; `maxWaitTime` 500 ms).
+- One transaction per batch:
+  1. multi-row `INSERT ... ON CONFLICT DO NOTHING RETURNING` into the inbox; already-known events are skipped;
+  2. `INSERT INTO payment ... ON CONFLICT DO NOTHING` for the new keys, then `SELECT ... FOR UPDATE` on all payments of the batch **ordered by (PA, NAV)**, so that two instances never deadlock;
+  3. FSM resolution and projection writes, event by event in partition order;
+  4. commit, then checkpoint the last event of the batch.
+- **Rationale:** at ~3.5k ev/s one transaction per event means thousands of commits per second; batching divides commits and round trips by the batch size.
+- **Legacy removed:** the "persist, flush, catch unique violation, retry" loop (`TransactionRetry`).
+
+### D2 – Retry, isolation, no skip
+
+- A failed batch is retried with exponential backoff (1 s → 30 s). After `observability.ingestion.batch-attempts` (default 3) failures, the batch is replayed one event per transaction. Events before the failing one are committed and checkpointed; the failing event is retried with backoff and blocks the partition.
+- The handler never returns before the events succeed, so no later checkpoint can skip a failed event.
+- A `HealthIndicator` in the readiness group reports `DOWN` when a partition owned by the instance has been retrying longer than `observability.ingestion.stuck-threshold` (default 2 min).
 - **Legacy bug fixed:** the legacy handler swallowed the error and moved on, so the next checkpoint skipped the failed event.
 
-### D2 – One transaction per event, idempotent claims
-Each event is processed in one `@Transactional` unit:
-1. `INSERT ... ON CONFLICT DO NOTHING` into the inbox; 0 rows inserted means a duplicate, and the unit ends as a no-op;
-2. `INSERT INTO payment ... ON CONFLICT DO NOTHING`, then `SELECT ... FOR UPDATE` on the payment row, which provides the per-payment serialization;
-3. FSM resolution and projection writes.
-
-This removes the legacy "persist, flush, catch unique violation, retry the whole transaction" loop (`TransactionRetry`). Deadlocks and lock timeouts are handled by the D1 backoff.
-
-The new payment row is inserted before the FSM accepts the event. If the event is then rejected, the transaction rolls back the payment together with everything else, so no empty payment remains.
-
 ### D3 – Pure FSM, ported 1:1
-`PaymentFsm` stays a side-effect-free class with the three graphs and the path search. Its legacy unit tests are ported unchanged and act as characterization tests.
+
+`PaymentFsm` stays a side-effect-free class with the three graphs and the path search. Its legacy unit tests are ported unchanged as characterization tests.
 
 ### D4 – Entity ids
-`att_` and `rcp_` ids are computed exactly as in legacy (first 8 bytes of SHA-256, in hex), so ids stay stable and the frontend keeps working with them.
 
-### D5 – Freshness
-Changeset `0002-re-ingestion.sql` creates `projection_meta(id, last_processed_at, last_enqueued_at, gaps_detected)`. After each commit, the consumer updates this row, throttled to at most once every 5 s. The status is computed when the indicator is read:
-- `GAP` when `now - last_processed_at` exceeds `gap-threshold`, or a partition is stuck (in-memory flag, acceptable with a single pod);
-- `DELAYED` when `now - last_enqueued_at` exceeds `delayed-threshold`;
-- `CURRENT` otherwise.
+`att_` and `rcp_` ids are computed as in legacy (first 8 bytes of SHA-256, in hex).
 
-The `live-updates` change later adds its revision columns to this table.
+### D5 – Freshness across instances
+
+- Changeset `0002-re-ingestion.sql` creates `ingestion_partition(event_hub, partition_id, owner, last_processed_at, last_enqueued_at, stuck_since)`.
+- Each instance updates the rows of the partitions it owns after commit, throttled to at most once every 5 s per partition, and sets `stuck_since` while a partition is retrying.
+- Freshness is computed when read, over all rows:
+  - `GAP` when `now - max(last_processed_at)` exceeds `gap-threshold`, or any `stuck_since` is older than `stuck-threshold`;
+  - `DELAYED` when `now - min(last_enqueued_at)` exceeds `delayed-threshold`;
+  - `CURRENT` otherwise.
+- **Removed:** `gapsDetected` (never read by the console).
 
 ### D6 – Hand-off to primitive monitoring
-Admitted interface REQ/RESP events go to a `PrimitiveEventHandler` port. Until `primitive-monitoring` is implemented, a no-op implementation is used. The two slices are released together, so in production no primitive event is lost.
+
+Admitted interface REQ/RESP events go to a `PrimitiveEventHandler` port, called inside the batch transaction. Until `primitive-monitoring` is implemented, a no-op implementation is used. The two slices are released together.
 
 ### D7 – Configuration
-`observability.ingestion.enabled`, `connection-string`, `event-hub-name`, `consumer-group`, `checkpoint.storage-connection-string`, `checkpoint.container`, `stuck-threshold`, `freshness.delayed-threshold=60s`, `freshness.gap-threshold=300s`.
+
+`observability.ingestion.enabled`, `connection-string`, `event-hub-name`, `consumer-group`, `checkpoint.storage-connection-string`, `checkpoint.container`, `batch-size=200`, `batch-attempts=3`, `stuck-threshold=2m`, `freshness.delayed-threshold=60s`, `freshness.gap-threshold=300s`.
 
 ## Risks / Trade-offs
 
-- [A permanently failing event blocks a partition] → This is visible through readiness DOWN and freshness `GAP`. An operator fixes the cause; data is never silently lost. Only unparseable bodies are skipped (as anomalies).
-- [One transaction per event limits throughput] → The DR volumes are still to be defined. The performance test measures throughput; batching per partition can be added later without changing the specs.
+- [A permanently failing event blocks a partition] → Visible through readiness DOWN and freshness `GAP`. Only unparseable bodies are skipped (as anomalies).
+- [Hot payment locked by two instances] → Lock order by key avoids deadlocks; waits last one batch at most.
+- [Large batches hold payment locks longer] → Batch size is configurable; the performance test sets the default.
 - [Freshness thresholds are guesses] → They are configurable.
 

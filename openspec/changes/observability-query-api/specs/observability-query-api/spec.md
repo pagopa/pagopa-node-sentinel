@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the console read API of Nodo Sentinel: system overview, filtered lists, payment detail, creditor and station drill-down, and analytics, all computed over the projection.
+Defines the console read API of Nodo Sentinel for real-time monitoring (windows up to 24 hours): system overview, filtered lists, payment detail, creditor and station drill-down, and analytics, computed on the raw projection.
 
 ## ADDED Requirements
 
@@ -18,11 +18,22 @@ All endpoints SHALL be served under `/api`, return JSON with UTC ISO-8601 timest
 - **THEN** the response carries `Cache-Control: no-store`
 
 ### Requirement: Time window
-Windowed endpoints SHALL accept `from` and `to` (half-open [from, to)), defaulting to the last 60 minutes, with `to - from` at most 60 days. With `live=true`, the window SHALL be open on the right. Entities SHALL be included when they had at least one dated transition (or, for attempts, a start) inside the window; their state SHALL be the current one.
+Windowed endpoints SHALL accept `from` and `to` (half-open [from, to)), defaulting to the last 60 minutes, with `to - from` at most 24 hours. With `live=true`, the window SHALL be open on the right.
 
 #### Scenario: Window too wide
-- **WHEN** `from` and `to` are 61 days apart
+- **WHEN** `from` and `to` are 25 hours apart
 - **THEN** the response is 400 `INVALID_REQUEST`
+
+### Requirement: Active in window
+An entity SHALL be in the window when it had at least one dated, non-`ANOMALY` transition inside it, or, for attempts, a start inside it. A payment SHALL be in the window when it or one of its attempts or recipients is, and SHALL carry only its attempts and recipients in the window. The shown state SHALL be the current one.
+
+#### Scenario: Activity in window
+- **WHEN** an attempt started 2 hours ago and moved to `PAID` 10 minutes ago
+- **THEN** it is in the last-hour window with state `PAID`
+
+#### Scenario: No activity in window
+- **WHEN** an attempt moved to `PAYMENT_UNKNOWN` 2 hours ago and had no event since
+- **THEN** it is not in the last-hour window
 
 ### Requirement: Functional filters
 Lists and aggregates SHALL accept `paFiscalCode` (11 digits), `noticeNumber` (18 digits), `logicalState`, `attemptState` (known states), `serviceIdentifier`, `psp`, `canale`, `stazione`, `anomaliesOnly` and `unresolvedOnly` (true/false). The value `~unknown` SHALL select attempts whose dimension is missing. Attempt-level filters SHALL keep only matching attempts and drop payments left without one.
@@ -45,40 +56,37 @@ Aggregate endpoints SHALL accept at most one of `serviceIdentifier`, `psp`, `can
 - **WHEN** `GET /api/overview?psp=A&canale=B` is called
 - **THEN** the response is 400 `UNSUPPORTED_AGGREGATION`
 
-### Requirement: Catalog
-`GET /api/catalog` SHALL return the ordered logical and attempt states, the warning states, the unknown filter value, the aggregate filter policy, and the sorted distinct service identifiers, PSPs, channels and stations present in the projection.
+### Requirement: Service identifiers
+`GET /api/serviceIdentifiers` SHALL return the sorted service identifiers of the Nodo instances, read from configuration.
 
-#### Scenario: Catalog dimensions
-- **WHEN** the projection holds attempts on service identifiers `NDP001` and `NDP004`
-- **THEN** `serviceIdentifiers` is `["NDP001","NDP004"]`
-
-### Requirement: Freshness endpoint
-`GET /api/freshness` SHALL return the ingestion freshness: status, lag in seconds, `gapsDetected`, last processed time, last published time and observation time.
-
-#### Scenario: Freshness read
-- **WHEN** ingestion is current
-- **THEN** the endpoint returns status `CURRENT`
+#### Scenario: Configured instances
+- **WHEN** the configuration lists `NDP004` and `NDP001`
+- **THEN** the response is `["NDP001","NDP004"]`
 
 ### Requirement: Overview
-`GET /api/overview` SHALL return, for the window and filters: payment and attempt counts; counts by logical, attempt and recipient state; unresolved counts; PSP, channel and recipient-station matrices by attempt state; traffic and transition trends; durations; anomaly counts; freshness; primitive counters; the projection revision.
+`GET /api/overview` SHALL return, for the window and filters: payment and attempt counts; counts by logical, attempt and recipient state; unresolved counts; PSP, channel and recipient-station matrices by state; traffic and transition trends; durations; anomaly counts; primitive counters; the ingestion freshness (status, lag in seconds, last processed time, observation time); the projection revision.
 
 #### Scenario: Snapshot of the system
 - **WHEN** the window contains 2 payments with 3 attempts, one in `PAYMENT_UNKNOWN`
 - **THEN** counts are payments 2 and attempts 3, and unresolved is payments 1 and attempts 1
 
 ### Requirement: Trend buckets
-Traffic (started attempts, of which with estimated start) and transition trends (by entity, state and basis) SHALL be bucketed by 1 minute for windows up to 1 hour, 1 hour up to 1 day, 6 hours up to 7 days, and 1 day beyond. Transitions with basis `ANOMALY` SHALL be excluded from trends.
+Traffic (started attempts, of which with estimated start) and transition trends (by entity, state and basis) SHALL be bucketed by 1 minute for windows up to 1 hour and by 15 minutes beyond. Transitions with basis `ANOMALY` SHALL be excluded from trends.
 
 #### Scenario: One-day window
 - **WHEN** the overview window is 24 hours
-- **THEN** trend buckets are 1 hour wide
+- **THEN** trend buckets are 15 minutes wide
 
 ### Requirement: Durations
-For each pair of consecutive dated transitions of an entity whose second transition falls inside the window, the overview SHALL report samples, average, median and 95th percentile duration in milliseconds, grouped by entity, from-state, to-state and basis. Negative durations SHALL be ignored.
+For each pair of consecutive dated transitions of an entity whose second transition falls inside the window, the overview SHALL report samples, average, median and 95th percentile duration in milliseconds, grouped by entity, from-state, to-state and basis. Percentiles SHALL be nearest-rank (an observed sample, index `ceil(p*n)-1`). Negative durations SHALL be ignored. A duration with at least one inferred end SHALL have basis `INFERRED`.
 
 #### Scenario: Duration sample
 - **WHEN** an attempt moved from `PAYING` to `PAID` 2 s later within the window
 - **THEN** the `PAYING`→`PAID` row counts that 2000 ms sample
+
+#### Scenario: Nearest-rank
+- **WHEN** the samples are 1000, 2000 and 10000 ms
+- **THEN** the median is 2000 ms and the 95th percentile is 10000 ms
 
 ### Requirement: Primitive counters in overview
 The overview SHALL report requests, responses and warnings per service identifier, primitive and direction for the window. Only the `serviceIdentifier`, `psp`, `canale` and `stazione` filters SHALL apply to them.
@@ -88,7 +96,7 @@ The overview SHALL report requests, responses and warnings per service identifie
 - **THEN** the overview row for that primitive reports requests 10 and warnings 1
 
 ### Requirement: Payment list
-`GET /api/payments` SHALL return payment summaries (key, current logical state, revision, `timelineIncomplete`, `hasAnomaly`, `warning`, attempt count), filtered, sorted by (PA, NAV) and paginated with `pageSize` (default 20, max 100) and an opaque `cursor`. An optional window SHALL restrict to active payments; without one, the whole retention SHALL be covered.
+`GET /api/payments` SHALL return payment summaries (key, current logical state, revision, `timelineIncomplete`, `hasAnomaly`, `warning`, attempt count), filtered, sorted by (PA, NAV) and paginated with `pageSize` (default 20, max 100) and an opaque `cursor`. A window SHALL be required, unless both `paFiscalCode` and `noticeNumber` are given; in that case the whole retention SHALL be searched.
 
 #### Scenario: Pagination
 - **WHEN** 25 payments match and `pageSize=20`
@@ -98,12 +106,20 @@ The overview SHALL report requests, responses and warnings per service identifie
 - **WHEN** a malformed cursor is sent
 - **THEN** the response is 400 `INVALID_REQUEST`
 
+#### Scenario: Missing window
+- **WHEN** `GET /api/payments?psp=A` is called without `from` and `to`
+- **THEN** the response is 400 `INVALID_REQUEST`
+
+#### Scenario: Exact key without window
+- **WHEN** `GET /api/payments` is called with `paFiscalCode` and `noticeNumber` of a 30-day-old payment and no window
+- **THEN** that payment is returned
+
 ### Requirement: Attempt list
-`GET /api/attempts` SHALL return matching attempts (id, payment key, `paymentToken`, service identifier, PSP, station, channel, start and basis, state, `warning`, `hasAnomaly`, `timelineIncomplete`, revision), sorted by attempt id with the same pagination as the payment list.
+`GET /api/attempts` SHALL return matching attempts (id, payment key, `paymentToken`, service identifier, PSP, station, channel, start and basis, state, `warning`, `hasAnomaly`, `timelineIncomplete`, revision), sorted by attempt id, with the same pagination and window rule as the payment list.
 
 #### Scenario: Attempts by PSP
-- **WHEN** `GET /api/attempts?psp=A` is called
-- **THEN** only attempts of PSP `A` are returned
+- **WHEN** `GET /api/attempts?psp=A` is called with a window
+- **THEN** only attempts of PSP `A` active in the window are returned
 
 ### Requirement: Payment detail
 `GET /api/payments/{paFiscalCode}/{noticeNumber}` SHALL return the payment with its logical timeline, all its attempts with their timelines and `paymentToken`, all its recipients with their timelines, the derived flags and the projection revision. An unknown payment SHALL return 404 `NOT_FOUND`.
@@ -137,10 +153,9 @@ The overview SHALL report requests, responses and warnings per service identifie
 - **WHEN** 5 tokens were activated and 4 outcomes were received in the window
 - **THEN** the difference is 1 and the token without an outcome appears in the breakdown
 
-### Requirement: No full scans
-Aggregate and list endpoints SHALL NOT load the whole set of payments of the window into memory. Aggregates SHALL be computed by the database, and lists SHALL read at most one page plus one row per request.
+### Requirement: Bounded reads
+Aggregates SHALL be computed by the database over the window only (at most 24 hours), and lists SHALL read at most one page plus one row per request. Identical aggregate requests SHALL be served from a cache for at most 5 seconds.
 
-#### Scenario: Wide window
-- **WHEN** the overview is requested over 60 days
-- **THEN** the service memory use does not grow with the number of payments in the window
-
+#### Scenario: Repeated overview
+- **WHEN** two operators request the same overview within 5 seconds
+- **THEN** the database computes it once

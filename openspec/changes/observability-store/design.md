@@ -2,27 +2,25 @@
 
 ## Context
 
-- See proposal.md for motivation. Requirements are in `specs/observability-store/spec.md`.
+- See proposal.md for motivation. Requirements are in `specs/observability-store/spec.md`. Decisions: `design-review/decisions.md`.
 - Legacy reference: `pagopa-node-technical-support-worker`:
   - `src/main/resources/db/observability/changes/0001..0012`;
   - `ProjectionRepository#sweepExpired`, `RetentionCleaner`, `IngestionProjectionWriter`;
   - `.github/workflows/05_db_migration_with_github_runner.yml`.
 - The current project is a Spring Boot 4 / Java 25 skeleton with `spring-boot-starter-data-jpa` and H2. It has no persistence code.
-- The service runs as a single pod (DR phase 1: HPA min = max = 1).
+- Target: PostgreSQL 16.15 (new database). Volumes: ~4M attempts/day, ~20M state transitions/day, 60-day retention.
+- The service scales horizontally (decision 10): every scheduled job that must run once is guarded by a PostgreSQL advisory lock.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
 - A clean baseline schema aligned with the DR data layer, with legacy fixes applied.
-- A simple retention job: no hand-tuned lock or statement timeouts, no JTA workarounds.
+- Retention without large `DELETE`s on the biggest tables: daily partitions dropped as a whole.
 
 **Non-Goals:**
 
-- Tables owned by later slices:
-  - `primitive_call`, `primitive_count`, `primitive_warning` (primitive-monitoring);
-  - `outbox_event`, `projection_meta` (live-updates);
-  - `audit_record` (audit, last slice).
+- Tables owned by later slices: `ingestion_partition` (re-ingestion), `primitive_*` (primitive-monitoring), `outbox_event`, `projection_meta` (live-updates), `audit_record` (audit).
 - Writing the projection (re-ingestion slice) or reading it (query API slice).
 
 ## Decisions
@@ -35,84 +33,103 @@
 - the migration job sets up JDK 25 and runs `mvn -B process-resources liquibase:update`, with credentials from the Environment secrets `OBSERVABILITY_DATASOURCE_URL/USERNAME/PASSWORD`;
 - the `liquibase-maven-plugin` is configured in `pom.xml` with `defaultSchemaName=observability`.
 
-The service runs with `spring.liquibase.enabled=false` and `ddl-auto=validate`. A missing migration therefore makes startup fail and never changes the schema. Tests enable Liquibase so that they run against the real changelog.
+The service runs with `spring.liquibase.enabled=false` and `ddl-auto=validate`. A missing migration makes startup fail and never changes the schema. Tests enable Liquibase so that they run against the real changelog.
 
-- **Rationale:** DDL rights and migration timing stay outside the runtime, consistent with the other service. Requested by the user.
-- **Alternative rejected:** Liquibase at startup. It is simpler, but it needs DDL rights on the app role and makes migrations implicit.
+- **Alternative rejected:** Liquibase at startup. It needs DDL rights on the app role and makes migrations implicit.
 
 ### D2 – One changeset file per slice
 
 - Layout: `db/changelog/db.changelog-master.yaml` includes `changes/0001-observability-store.sql` (Liquibase formatted SQL).
 - Each later slice appends its own file.
-- **Rationale:** the schema grows with the features. No unused tables, no incremental `ALTER` noise.
 
 ### D3 – Baseline schema vs legacy / DR
 
 | Element | Legacy | New | Why |
 |---|---|---|---|
 | `idx_payment_key` | present | **dropped** | Duplicates `uk_payment_key` |
-| `payment.first_seen_at` | absent | **added** (NOT NULL) | Fixes a legacy bug: payments without attempts or recipients were deleted at the next hourly sweep, which lost the `position_*` timeline. **DR to be updated.** |
-| `position` on attempt, recipient and transitions | JPA `@OrderColumn` | **dropped** | Transitions are append-only, so ordering by identity `id` is enough (D3.1). **DR to be updated.** |
+| `payment.first_seen_at` | absent | **added** (NOT NULL) | Fixes a legacy bug: payments without attempts or recipients were deleted at the next hourly sweep. **DR to be updated.** |
+| `position` on attempt, recipient and transitions | JPA `@OrderColumn` | **dropped** | Ordering by identity `id` is enough (D3.1). **DR to be updated.** |
+| Transition tables | plain, FK `ON DELETE CASCADE` | **partitioned by day on `recorded_at`**, no FK (D4) | Retention by partition drop |
+| `recorded_at` on transitions | absent | **added** (NOT NULL, ingestion time) | Partition key, never null, never updated |
+| `ingestion_inbox` | plain, `expires_at` per row | **partitioned by day on `enqueued_at`** (D5) | Retention by partition drop |
 | `recipient.expires_at` | nullable | NOT NULL (`first_seen_at + 60d`) | Deterministic retention |
 | `ingestion_inbox.event_hub` | 128, then altered to 512 | 512 | Folds the legacy change into the baseline |
 | `ingestion_anomaly.payment_token` | always `null` | populated | The token is visible to all operators |
-| `CREATE INDEX CONCURRENTLY`, `DEFAULT 'UNKNOWN'` columns | present | n/a | Artefacts of incremental migration |
 
 Unchanged from the legacy schema:
 - column sizes: PA 11, NAV 18, token 128, ids 64, state 32, trigger 512;
-- the `ON DELETE CASCADE` foreign keys;
-- the indexes on state, psp, canale, stazione, token, `expires_at`, `attempt_started_at`, `transition_at`, and the anomaly key and time.
+- `payment` → `attempt` / `recipient` foreign keys with `ON DELETE CASCADE`;
+- the indexes on state, psp, canale, stazione, token, `expires_at`, `attempt_started_at`, the anomaly key and time.
+
+New indexes: `(transition_at, <owner id>)` on each transition table, used by the window queries (index-only "active in window" lookups).
 
 ### D3.1 – Why `position` is not needed despite Event Hubs ordering
 
-Event Hubs guarantees order only within a partition, so events of the same payment may arrive late or out of order. The legacy service never inserts a transition in the middle of a timeline. This was verified in `IngestionProjectionWriter`, which only does `timeline.add(...)` and in-place updates:
+Event Hubs guarantees order only within a partition, so events of the same payment may arrive late or out of order. The legacy service never inserts a transition in the middle of a timeline (`IngestionProjectionWriter` only does `timeline.add(...)` and in-place updates):
 - **Order comes from the FSM, not from arrival or timestamps** (DR, Reliability). An "early" state is appended, and its unique predecessors are appended before it as `INFERRED`.
-- **A late predecessor never creates a new row.** It is either rejected as a regression, or it corrects the already-inferred row in place: real `transition_at`, basis `SOURCE_EVENT`, trigger (`correctFirstInferredPaying`, `correctInferredRecipient`).
+- **A late predecessor never creates a new row.** It is either rejected as a regression, or it corrects the already-inferred row in place (real `transition_at`, basis `SOURCE_EVENT`, trigger).
 - **Several possible paths:** only the event state is appended and the entity is flagged `timeline_incomplete`.
 
-Timeline order is therefore the append order. Appends for one entity are serialized by the per-payment row lock that the re-ingestion slice MUST hold. With that lock, the identity `id` is monotonic per entity and `ORDER BY id` gives the same order as the legacy `@OrderColumn`, without a column and without index renumbering.
+Appends for one entity are serialized by the per-payment row lock held by the re-ingestion slice, so the identity `id` is monotonic per entity and `ORDER BY id` gives the legacy order.
 
-**Constraint for later slices:** if a future rule must insert a transition between existing ones (for example, reordering by real timestamps), reintroduce `position` with its own changeset.
+**Constraint for later slices:** if a rule must insert a transition between existing ones, reintroduce `position` with its own changeset.
 
-### D4 – Inbox expiry decided at insert time
+### D4 – Partitioned transitions
 
-`expires_at` is computed when the inbox row is written: 60 days for projected events, 1 day for primitive events. Retention then has a single rule, `expires_at <= now`, and no "kind" column is needed. The ingestion slices are responsible for setting the right expiry.
+- `payment_transition`, `attempt_transition`, `recipient_transition` are `PARTITION BY RANGE (recorded_at)`, one partition per UTC day. Primary key `(id, recorded_at)`.
+- **Why `recorded_at` and not `transition_at`:** `transition_at` is null for basis `ANOMALY` and is corrected in place by late events; a partition key must be non-null and should never move rows across partitions.
+- **No foreign key to the owner:** a cascade would turn every owner delete into row deletes on the partitioned tables, which is what partitioning avoids. Owners are deleted in batches; their transitions disappear when their partition is dropped. Readers always join the owner, so orphan transitions are never returned.
+- Window queries add `recorded_at >= :from - :skew` (default 10 min) to prune partitions: a transition is never recorded before it happened, minus clock skew.
 
-### D5 – JPA with Spring Data
+### D5 – Partitioned inbox
+
+- `ingestion_inbox` is `PARTITION BY RANGE (enqueued_at)` (Event Hubs enqueued time), unique key `(enqueued_at, dedup_key)`.
+- A redelivered event keeps its enqueued time, so it hits the same partition and the same unique key: deduplication still works.
+- The inbox only protects against redelivery, so it is kept for `observability.retention.inbox-days` (default 7, at least the Event Hubs retention) for every event kind. The legacy per-row expiry (60 days / 1 day) is dropped.
+
+### D6 – Partition management with `pg_partman` and `pg_cron`
+
+- The baseline registers the three transition tables and the inbox with `partman.create_parent` (daily, `p_premake` 7) and sets `retention` (transitions: 61 days; inbox: `inbox-days`) with `retention_keep_table = false`.
+- `pg_cron` runs `CALL partman.run_maintenance_proc()` every hour. The job is registered by the DB migration workflow (`cron.schedule_in_database` when `pg_cron` lives in another database).
+- **Prerequisites on the new database:** `pg_partman` and `pg_cron` allowed in `azure.extensions`; the migration role can create the `partman` schema.
+- A `HealthIndicator` in the readiness group reports `DOWN` when the partitions of the next 2 days are missing (an insert without partition would block ingestion).
+- **Alternative rejected:** own PL/pgSQL function scheduled by the app. Possible, but `pg_partman` is standard and the database is new.
+
+### D7 – JPA with Spring Data
 
 - Entities: `Payment`, `Attempt`, `Recipient`, and one transition entity per type.
-- Transitions are mapped as `@OneToMany` with `@OrderBy("id")`.
-- Settings: `ddl-auto=validate` (Liquibase owns the DDL, D1) and `open-in-view=false`.
-- **Alternative rejected:** plain JDBC. The aggregate-with-children model fits JPA, and JPA is already in the pom.
+- Transitions are mapped as `@OneToMany` with `@OrderBy("id")`, without cascade remove.
+- Settings: `ddl-auto=validate` and `open-in-view=false`.
 
-### D6 – Retention job
+### D8 – Retention job
 
-- Triggered by `@Scheduled(cron = "${observability.retention.cron:0 0 * * * *}")`. No ShedLock is needed with a single pod.
-- Deletes run as native batches: `DELETE ... WHERE id IN (SELECT id ... LIMIT :batch)`, one transaction per batch, in this order: attempts, recipients, payments without children, inbox, anomalies. Child transitions go through the cascade.
-- **Rationale:** short transactions never block ingestion for long. The default pool and statement timeouts replace the legacy `SET LOCAL lock_timeout/statement_timeout` tuning.
+- Triggered by `@Scheduled(cron = "${observability.retention.cron:0 0 * * * *}")`, run by one instance (`pg_try_advisory_lock`).
+- Native batched deletes, one transaction per batch, in this order: attempts, recipients, payments without children, anomalies. Transitions and inbox are handled by partition drop (D6).
 
-### D7 – Tests on real PostgreSQL
+### D9 – Tests on real PostgreSQL
 
-- Testcontainers with `@ServiceConnection`; H2 is removed.
-- **Rationale:** the legacy H2 profiles forced `isPostgres()` branches into production code. The new code has no dialect branching.
+- Testcontainers with `@ServiceConnection`, on an image `postgres:16` plus `postgresql-16-partman` (Dockerfile under `src/test/resources`); H2 is removed.
+- Partition maintenance is invoked directly in tests; `pg_cron` is not used.
 
-### D8 – Configuration
+### D10 – Configuration
 
 - Environment variables: `OBSERVABILITY_DATASOURCE_URL`, `OBSERVABILITY_DATASOURCE_USERNAME`, `OBSERVABILITY_DATASOURCE_PASSWORD` (secret), `OBSERVABILITY_DATASOURCE_MAX_SIZE` (default 10).
-- `observability.retention.days=60`, `observability.retention.primitive-inbox-days=1`, `observability.retention.batch-size=5000`.
+- `observability.retention.days=60`, `observability.retention.inbox-days=7`, `observability.retention.batch-size=5000`, `observability.retention.transition-skew=10m`.
 
 ## Risks / Trade-offs
 
-- [Restart from zero loses history] → The projection is rebuilt from Event Hubs only within its retention. Accepted by the user.
-- [Deploy before migration] → Startup fails on schema validation and the pod does not become ready, so no data is corrupted. Run the DB migration workflow before every release that adds a changeset.
-- [Ordering by `id` relies on per-payment serialized writes] → This is a requirement on the re-ingestion slice (D3.1).
-- [`mvn verify` needs Docker] → Documented in the README. CI runners provide Docker.
-- [`payment.first_seen_at` and no `position` diverge from the DR ER] → Recorded here; the DR will be updated.
+- [Restart from zero loses history] → Accepted by the user.
+- [Deploy before migration] → Startup fails on schema validation; run the DB migration workflow before every release that adds a changeset.
+- [`pg_partman`/`pg_cron` not enabled] → Migration fails early; the prerequisite is documented in the README and in the migration plan.
+- [Maintenance job not running] → Readiness DOWN two days before the last premade partition is used.
+- [Orphan transitions until their partition is dropped] → Never read (owner join); bounded to one day of retention margin.
+- [`mvn verify` needs Docker] → Documented in the README.
 
 ## Migration Plan
 
-1. Scale the legacy `nodo-observability` deployment to 0, so its Event Hubs consumer stops.
-2. In schema `observability`, drop all tables, including `databasechangelog` and `databasechangeloglock`.
-3. Run the `DB migration` workflow for the environment; it creates the baseline.
+1. Enable `pg_partman` and `pg_cron` on the database (`azure.extensions`).
+2. Scale the legacy `nodo-observability` deployment to 0, so its Event Hubs consumer stops.
+3. Run the `DB migration` workflow for the environment; it creates the baseline and registers the maintenance job.
 4. Deploy Nodo Sentinel.
-5. **Rollback:** scale Nodo Sentinel to 0, empty the schema, run the legacy migration workflow and redeploy legacy. Its consumer resumes from its own checkpoint container.
+5. **Rollback:** scale Nodo Sentinel to 0 and redeploy legacy on its own schema copy; its consumer resumes from its own checkpoint container.
+

@@ -3,7 +3,7 @@
 ## 1. Setup
 
 - [ ] 1.1 Add `azure-messaging-eventhubs` and `azure-messaging-eventhubs-checkpointstore-blob` to `pom.xml` and the `observability.ingestion.*` properties (design D7); verify `mvn compile`
-- [ ] 1.2 Add changeset `0002-re-ingestion.sql` (`projection_meta`, freshness columns, bootstrap row) and its entity; verify the migration test passes
+- [ ] 1.2 Add changeset `0002-re-ingestion.sql` (`ingestion_partition`) and its entity; verify the migration test passes
 
 ## 2. Pure domain
 
@@ -12,24 +12,25 @@
 
 ## 3. Projection writer
 
-- [ ] 3.1 Implement the inbox claim and payment lock (design D2) with a test for duplicate redelivery and for concurrent events of one payment; verify the tests pass
-- [ ] 3.2 Implement logical, attempt and recipient application (creation, inference, in-place correction of late events, dimension acquisition, revision increment, `att_`/`rcp_` ids) with Testcontainers tests for every spec scenario; verify the tests pass
+- [ ] 3.1 Implement the batch transaction (inbox claim, payment creation, ordered payment locks, design D1) with tests for duplicate redelivery, concurrent batches touching the same payments and no deadlock; verify the tests pass
+- [ ] 3.2 Implement logical, attempt and recipient application (creation, inference, in-place correction of late events, dimension acquisition, revision increment, `att_`/`rcp_` ids, `recorded_at`) with Testcontainers tests for every spec scenario; verify the tests pass
 - [ ] 3.3 Implement anomaly recording for all types, including the payment token; verify one test per type
 
 ## 4. Event Hubs consumer
 
-- [ ] 4.1 Implement the consumer with checkpoint after commit, blocking retry with backoff, `MALFORMED_EVENT` handling and the enable flag (design D1); verify with a test driving the handler directly (failure then success: no skip; malformed: checkpointed)
+- [ ] 4.1 Implement the batch consumer with checkpoint after commit, retry with backoff, isolation of the failing event, `MALFORMED_EVENT` handling and the enable flag (design D1–D2); verify with tests driving the handler directly (failure then success: no skip; one failing event: earlier events committed; malformed: checkpointed)
 - [ ] 4.2 Add the stuck-partition readiness indicator; verify readiness is `DOWN` after the threshold and `UP` after recovery
 - [ ] 4.3 Add the `PrimitiveEventHandler` port with a no-op default; verify that REQ/RESP events reach it
 
 ## 5. Freshness
 
-- [ ] 5.1 Implement throttled meta updates and the status computation (design D5); verify tests for `CURRENT`, `DELAYED` and `GAP`
+- [ ] 5.1 Implement throttled `ingestion_partition` updates and the status computation (design D5); verify tests for `CURRENT`, `DELAYED`, `GAP` and a stuck partition owned by another instance
 
-## 6. Deployment and docs
+## 6. Performance, deployment and docs
 
-- [ ] 6.1 Add the Event Hubs env vars and secrets to `helm/values-{dev,uat,prod}.yaml`; verify `helm template`
-- [ ] 6.2 Document ingestion configuration and behaviour on failure in `README.md`
+- [ ] 6.1 Add a k6/Event Hubs load scenario in `performance-test/` (3.5k ev/s sustained, 5k ev/s catch-up, ingestion lag < 60 s); verify it runs and record the chosen batch size
+- [ ] 6.2 Add the Event Hubs env vars and secrets to `helm/values-{dev,uat,prod}.yaml`; verify `helm template`
+- [ ] 6.3 Document ingestion configuration and behaviour on failure in `README.md`
 
 ## Workflow follow-up
 

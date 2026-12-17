@@ -11,8 +11,9 @@ Nodo Sentinel builds its payment projection from Registro Eventi (RE) state-chan
 - Deduplicate through the inbox, validate correlation keys, convert event time from Europe/Rome to UTC.
 - Resolve each entity through its FSM: no regressions, no duplicates, predecessors inferred only when the path is unique, late events correct inferred rows in place.
 - Record ingestion anomalies by explicit type. **FIX:** `VALUE_CONFLICT` and `AMBIGUOUS_FSM` are separate types, and the payment token is recorded.
+- **NEW:** events are processed in batches per partition (one transaction per batch, payment locks in key order), sized for ~3.5k ev/s.
 - **FIX:** a failed event blocks its partition and is retried; it is never skipped. Readiness goes DOWN while ingestion is stuck.
-- **FIX:** freshness (`CURRENT`/`DELAYED`/`GAP`) is computed from the real ingestion lag.
+- **FIX:** freshness (`CURRENT`/`DELAYED`/`GAP`) is computed from the real ingestion lag of every partition, across instances.
 - Removed from legacy: the Online sync writers (`reconcileLogical`, `reconcileAttempt`) behind the deleted `/internal/observability/sync/*` endpoints.
 
 ## Capabilities
@@ -26,7 +27,7 @@ Nodo Sentinel builds its payment projection from Registro Eventi (RE) state-chan
 ## Impact
 
 - Dependencies: `azure-messaging-eventhubs`, `azure-messaging-eventhubs-checkpointstore-blob`.
-- New changeset `0002-re-ingestion.sql` (`projection_meta` with freshness columns).
+- New changeset `0002-re-ingestion.sql` (`ingestion_partition`).
 - Helm: `OBSERVABILITY_RE_INGESTION`, `OBSERVABILITY_EVENTHUB_NAME`, `OBSERVABILITY_EVENTHUB_CONSUMER_GROUP`, `OBSERVABILITY_CHECKPOINT_CONTAINER`, and the secrets `OBSERVABILITY_EVENTHUB_CONNECTION_STRING` and `OBSERVABILITY_CHECKPOINT_STORAGE_CONNECTION_STRING`.
 - Depends on `observability-store`.
 
