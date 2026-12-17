@@ -31,7 +31,10 @@
 - trigger: `workflow_dispatch` with a choice input (`dev`, `uat`, `prod`);
 - a validation job checks the input first; only then does a job start on the self-hosted runner of that environment, bound to its GitHub Environment (approval protections apply);
 - the migration job sets up JDK 25 and runs `mvn -B process-resources liquibase:update`, with credentials from the Environment secrets `OBSERVABILITY_DATASOURCE_URL/USERNAME/PASSWORD`;
-- the `liquibase-maven-plugin` is configured in `pom.xml` with `defaultSchemaName=observability`.
+- the `liquibase-maven-plugin` is configured in `pom.xml` with `defaultSchemaName=observability`;
+- it connects as the `observability` role, owner of the schema.
+
+**Scope of Liquibase (organization convention):** the changelog contains only tables, indexes and the partition registration of its own tables (`partman.create_parent`, `partman.part_config`). Schema, roles, grants, extensions and the `pg_cron` job are owned by the platform pipeline `nodo-aux-db-schema-pipelines.yml` (Azure DevOps), which runs as the server administrator before the first migration.
 
 The service runs with `spring.liquibase.enabled=false` and `ddl-auto=validate`. A missing migration makes startup fail and never changes the schema. Tests enable Liquibase so that they run against the real changelog.
 
@@ -90,8 +93,10 @@ Appends for one entity are serialized by the per-payment row lock held by the re
 ### D6 – Partition management with `pg_partman` and `pg_cron`
 
 - The baseline registers the three transition tables and the inbox with `partman.create_parent` (daily, `p_premake` 7) and sets `retention` (transitions: 61 days; inbox: `inbox-days`) with `retention_keep_table = false`.
-- `pg_cron` runs `CALL partman.run_maintenance_proc()` every hour. The job is registered by the DB migration workflow (`cron.schedule_in_database` when `pg_cron` lives in another database).
-- **Prerequisites on the new database:** `pg_partman` and `pg_cron` allowed in `azure.extensions`; the migration role can create the `partman` schema.
+- The platform pipeline (not this repository) provides:
+  - `pg_partman` in schema `partman` of database `nodo-aux`, with the grants recommended by Azure for the role that runs `pg_partman` (`ALL` on schema and tables of `partman`, `EXECUTE` on its functions and procedures, `TEMPORARY` on the database). That role is `observability` itself: it owns the schema and every partition set (tables created by Liquibase as `observability`), which is the only ownership requirement of `pg_partman`. A separate `partman_role` is not used because it would need ownership of the application tables;
+  - the `pg_cron` job `observability-partman-maintenance`, hourly, registered with `cron.schedule_in_database` (the extension lives in `cron.database_name`, `postgres` on Azure). It runs as `observability` (`SET ROLE`) and calls `partman.run_maintenance(parent_table)` only for the `observability.%` entries of `partman.part_config`, so tables added by later slices are maintained without touching the job, and partition sets of other schemas in the shared database are left alone.
+- **Prerequisites on the server:** `pg_partman` and `pg_cron` allowed in `azure.extensions`, `pg_cron` in `shared_preload_libraries` (infrastructure).
 - A `HealthIndicator` in the readiness group reports `DOWN` when the partitions of the next 2 days are missing (an insert without partition would block ingestion).
 - **Alternative rejected:** own PL/pgSQL function scheduled by the app. Possible, but `pg_partman` is standard and the database is new.
 
@@ -109,6 +114,7 @@ Appends for one entity are serialized by the per-payment row lock held by the re
 ### D9 – Tests on real PostgreSQL
 
 - Testcontainers with `@ServiceConnection`, on an image `postgres:16` plus `postgresql-16-partman` (Dockerfile under `src/test/resources`); H2 is removed.
+- A test init script reproduces the platform pipeline (role, schema, `pg_partman`, grants) so that the changelog runs with the same rights as in the environments.
 - Partition maintenance is invoked directly in tests; `pg_cron` is not used.
 
 ### D10 – Configuration
@@ -120,16 +126,17 @@ Appends for one entity are serialized by the per-payment row lock held by the re
 
 - [Restart from zero loses history] → Accepted by the user.
 - [Deploy before migration] → Startup fails on schema validation; run the DB migration workflow before every release that adds a changeset.
-- [`pg_partman`/`pg_cron` not enabled] → Migration fails early; the prerequisite is documented in the README and in the migration plan.
+- [Platform pipeline not run] → The migration fails on `partman.create_parent` before the service is deployed; the prerequisite is documented in the README and in the migration plan.
+- [Shared `partman` extension in `nodo-aux`] → Upgrades are coordinated by the platform team; the pipeline re-applies the grants after an upgrade.
 - [Maintenance job not running] → Readiness DOWN two days before the last premade partition is used.
 - [Orphan transitions until their partition is dropped] → Never read (owner join); bounded to one day of retention margin.
 - [`mvn verify` needs Docker] → Documented in the README.
 
 ## Migration Plan
 
-1. Enable `pg_partman` and `pg_cron` on the database (`azure.extensions`).
+1. Allow `pg_partman` and `pg_cron` on the server (`azure.extensions`), then run the platform pipeline `nodo-aux-db-schema-pipelines.yml` for the environment (role, schema, `pg_partman`, grants, maintenance job).
 2. Scale the legacy `nodo-observability` deployment to 0, so its Event Hubs consumer stops.
-3. Run the `DB migration` workflow for the environment; it creates the baseline and registers the maintenance job.
+3. Run the `DB migration` workflow for the environment; it creates the baseline tables and registers their partition sets.
 4. Deploy Nodo Sentinel.
 5. **Rollback:** scale Nodo Sentinel to 0 and redeploy legacy on its own schema copy; its consumer resumes from its own checkpoint container.
 

@@ -36,6 +36,17 @@ The schema SHALL be created and evolved only by versioned migrations, starting f
 - **WHEN** the service starts on a schema missing the baseline tables
 - **THEN** startup fails and the schema is not modified
 
+### Requirement: Migration scope
+Migrations SHALL contain only tables, indexes and the partition registration of those tables. The schema, roles, grants, extensions and scheduled database jobs SHALL be provisioned by the platform database pipeline, outside the service repository.
+
+#### Scenario: Migration content
+- **WHEN** the baseline changeset is inspected
+- **THEN** it contains no `CREATE SCHEMA`, `CREATE ROLE`, `GRANT`, `CREATE EXTENSION` or `pg_cron` statement
+
+#### Scenario: Platform prerequisites missing
+- **WHEN** the migration pipeline runs on a database where the platform pipeline has not installed `pg_partman`
+- **THEN** the migration fails and no baseline table is left partially registered
+
 ### Requirement: Functional projection model
 The store SHALL hold one logical payment per (`pa_fiscal_code`, `notice_number`), any number of attempts unique by `attempt_id` and receipt recipients unique by `recipient_id`, each with an ordered list of state transitions carrying state, optional time, timestamp basis, optional application trigger and record time.
 

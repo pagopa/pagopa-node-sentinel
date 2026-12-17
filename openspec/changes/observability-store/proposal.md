@@ -13,7 +13,8 @@ Nodo Sentinel re-engineers the `observability` service of `pagopa-node-technical
 - Row retention job for attempts, recipients, payments and anomalies (60 days), run by one instance at a time; inbox kept 7 days (redelivery protection only).
 - Expose the DB and the partition availability in the readiness probe.
 - Tables owned by later slices are **not** created here; each slice adds its own changeset.
-- **BREAKING** (deployment): new database; `pg_partman` and `pg_cron` must be enabled before the first migration; the legacy service must be stopped first.
+- Liquibase contains only tables, indexes and partition registrations; schema, role, grants, extensions and the `pg_cron` job are provided by the platform pipeline `nodo-aux-db-schema-pipelines.yml` (organization convention).
+- **BREAKING** (deployment): new database; the platform pipeline must run before the first migration; the legacy service must be stopped first.
 
 ## Capabilities
 
@@ -26,8 +27,8 @@ Nodo Sentinel re-engineers the `observability` service of `pagopa-node-technical
 ## Impact
 
 - `pom.xml`: remove `h2`; add `postgresql`, `liquibase-core` (tests only apply migrations), `liquibase-maven-plugin`, Testcontainers PostgreSQL (test, image with `pg_partman`).
-- New workflow `.github/workflows/db_migration.yml` (GitHub Environment secrets `OBSERVABILITY_DATASOURCE_*`), also registering the `pg_cron` maintenance job.
-- Database prerequisites: `pg_partman`, `pg_cron` in `azure.extensions`.
+- New workflow `.github/workflows/db_migration.yml` (GitHub Environment secrets `OBSERVABILITY_DATASOURCE_*`).
+- Platform pipeline `nodo-aux-db-schema-pipelines.yml` (outside this repository): `pg_partman` extension and grants, `pg_cron` maintenance job. Server prerequisites: `pg_partman`, `pg_cron` in `azure.extensions`.
 - `src/main/resources`: datasource/Liquibase properties, `db/changelog/` baseline.
 - New JPA entities, retention job, readiness indicators.
 - Helm values (dev/uat/prod): datasource URL/username env and password secret.

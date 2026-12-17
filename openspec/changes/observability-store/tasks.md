@@ -4,13 +4,13 @@
 
 - [ ] 1.1 In `pom.xml` remove `h2`, add `org.postgresql:postgresql`, `org.liquibase:liquibase-core`, `spring-boot-testcontainers` and `org.testcontainers:postgresql` (test), and configure `liquibase-maven-plugin` (changelog, `OBSERVABILITY_DATASOURCE_*` env, `defaultSchemaName=observability`); verify `mvn -q dependency:resolve` succeeds
 - [ ] 1.2 Add datasource, JPA (`ddl-auto=validate`, `open-in-view=false`, default schema `observability`), `spring.liquibase.enabled=false` and `observability.retention.*` properties to `application.properties` and `application-local.properties`; verify keys match design D1/D10
-- [ ] 1.3 Add the test image (`postgres:16` + `postgresql-16-partman`) and a Testcontainers configuration (`@ServiceConnection`, Liquibase enabled in tests only); make `ApplicationTest` and `OpenApiGenerationTest` use it; verify `mvn verify` passes
+- [ ] 1.3 Add the test image (`postgres:16` + `postgresql-16-partman`), an init script reproducing the platform pipeline (role `observability`, schema, `pg_partman` in `partman`, grants) and a Testcontainers configuration (`@ServiceConnection`, Liquibase enabled in tests only); make `ApplicationTest` and `OpenApiGenerationTest` use it; verify `mvn verify` passes
 
 ## 2. Baseline schema
 
 - [ ] 2.1 Create `db/changelog/db.changelog-master.yaml` and `changes/0001-observability-store.sql` with `payment`, `attempt`, `recipient`, the three partitioned transition tables, the partitioned `ingestion_inbox`, `ingestion_anomaly` and the `partman.create_parent` registrations (design D3–D6); verify the service starts on an empty schema
-- [ ] 2.2 Add the `pg_cron` job registration to the DB migration workflow (design D6); verify it is idempotent on re-run
-- [ ] 2.3 Add a migration test asserting all baseline tables exist, partitions exist for the next 7 days, a restart re-applies nothing, and no payload/amount/debtor column exists; verify it passes
+- [ ] 2.2 Hand over the platform pipeline step for `nodo-aux-db-schema-pipelines.yml` (`pg_partman`, grants, `pg_cron` job, design D6) to the platform team; verify on dev that the job exists in `cron.job` and that a re-run of the pipeline is idempotent
+- [ ] 2.3 Add a migration test asserting all baseline tables exist, partitions exist for the next 7 days, no schema/role/grant/extension statement is in the changelog, a restart re-applies nothing, and no payload/amount/debtor column exists; verify it passes
 
 ## 3. Persistence model
 
