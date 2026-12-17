@@ -20,7 +20,7 @@ DR use case 11 asks operators to see scheduled station maintenances and the stat
 
 ## Impact
 
-- HTTP clients (Spring `RestClient`) for apiconfig, nodo-monitoring and apiconfig-cache.
+- HTTP clients (OpenFeign) for apiconfig, nodo-monitoring and apiconfig-cache.
 - Helm env: `APICONFIG_URL`, `NODO_MONITORING_URL`, `APICONFIG_CACHE_URL`, the NDP targets; secrets for the subscription keys.
 - No database change.
 

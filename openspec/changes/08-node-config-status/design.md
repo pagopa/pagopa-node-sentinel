@@ -11,10 +11,11 @@
 
 ## Decisions
 
-### D1 – Spring `RestClient` per upstream
-- One client per upstream (apiconfig, nodo-monitoring, apiconfig-cache), with a base URL, connect timeout 2 s and read timeouts of 20 s, 5 s and 5 s respectively.
-- Each client sends `Ocp-Apim-Subscription-Key`, and leaves the header out when the key is blank.
-- **Alternative rejected:** OpenFeign, which is in the template pom. `RestClient` is built in, which keeps the dependencies lighter. OpenFeign is removed if nothing else uses it.
+### D1 – OpenFeign client per upstream
+- One `@FeignClient` interface per upstream (apiconfig, nodo-monitoring, apiconfig-cache) in package `clients`, as required by the project coding guidelines.
+- Per-client configuration (`spring.cloud.openfeign.client.config.<name>`): base URL, connect timeout 2 s, read timeouts of 20 s, 5 s and 5 s respectively.
+- A `RequestInterceptor` per client sends `Ocp-Apim-Subscription-Key` (left out when the key is blank) and propagates `correlation_id`.
+- An `ErrorDecoder` maps upstream failures to domain exceptions handled by the advice.
 
 ### D2 – Maintenance cache
 - An `AtomicReference` holds the snapshot.
