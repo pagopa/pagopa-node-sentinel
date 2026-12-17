@@ -2,7 +2,7 @@
 
 ## 1. Setup
 
-- [ ] 1.1 Add `azure-messaging-eventhubs` and `azure-messaging-eventhubs-checkpointstore-blob` to `pom.xml` and the `observability.ingestion.*` properties (design D7); verify `mvn compile`
+- [ ] 1.1 Add `azure-messaging-eventhubs` and `azure-messaging-eventhubs-checkpointstore-blob` to `pom.xml` and the `sentinel.ingestion.*` properties (design D7); verify `mvn compile`
 - [ ] 1.2 Add changeset `0002-re-ingestion.sql` (`ingestion_partition`) and its entity; verify the migration test passes
 
 ## 2. Pure domain

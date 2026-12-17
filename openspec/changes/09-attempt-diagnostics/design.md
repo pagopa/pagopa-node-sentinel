@@ -6,13 +6,13 @@
 - Legacy sources:
   - `resources/CheckDbResource`, `service/DbCheckService`, `repository/OnlineDbCheckRepository`, `datasource/*` (registry, enable flags, readiness);
   - `resources/ReEventsResource`, and the 15 classes of `re/*` (Kusto source, KQL, cursors, limiter, time, telemetry privacy, OpenAPI filter).
-- Legacy configuration: `snapshot.online.nodes.*.service-identifier`, `observability.re.*`.
+- Legacy configuration: `snapshot.online.nodes.*.service-identifier`, `sentinel.re.*`.
 
 ## Decisions
 
 ### D1 – Online datasources
 - Two plain `DataSource` beans (HikariCP, `readOnly=true`, connection init `SET default_transaction_read_only = on`), used through `JdbcTemplate` outside any transaction manager.
-- Each bean is created only when `observability.online.ndp00X.enabled=true`.
+- Each bean is created only when `sentinel.online.ndp00X.enabled=true`.
 - A small `OnlineRouter` maps the service identifier to its `JdbcTemplate`.
 - The Online databases are **not** included in readiness. They are optional, so a down Online database must not take the console down.
 - **Replaces:** the legacy `DatasourceRegistry`, `RequiresDatasource` and filter machinery. The observability DB is mandatory, so only the Online databases are optional.
@@ -27,7 +27,7 @@
 - The cursor is HMAC-signed and stateless. It holds attempt, window, scope, last key, watermark, issue time and the count of rows served so far.
 
 ### D3 – Gating and privacy
-- A single flag, `observability.re.enabled=false`. The legacy approvals (schema, timezone, retention, ordering, watermark, personal data) become a pre-activation checklist in the README, to be confirmed during the Privacy Review.
+- A single flag, `sentinel.re.enabled=false`. The legacy approvals (schema, timezone, retention, ordering, watermark, personal data) become a pre-activation checklist in the README, to be confirmed during the Privacy Review.
 - Logging categories of the Kusto and AAD SDKs are set to `OFF`.
 - Request objects redact themselves in `toString`.
 

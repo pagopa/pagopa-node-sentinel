@@ -13,7 +13,7 @@ Both features exist in legacy, but they are spread over many classes (`re/` has 
 - `GET /api/attempts/{attemptId}/check-db`: read-only comparison of the attempt and logical states with the Nodo Online snapshot tables. The Online database is chosen from the attempt's service identifier (NDP001 or NDP004).
 - `POST /api/attempts/{attemptId}/re-events`: a bounded consultation of RE events on Azure Data Explorer for the attempt (scope `ATTEMPT`) or its position (scope `POSITION`), with paging, time window of at most 24 h, rate limits and decoded payloads.
 - RE consultation stays disabled by default (fail closed). It is enabled only after the Privacy Review.
-- **Simplified:** the six `*-verified`/`*-approved` flags are replaced by a single `observability.re.enabled`. The verifications become a checklist in the README.
+- **Simplified:** the six `*-verified`/`*-approved` flags are replaced by a single `sentinel.re.enabled`. The verifications become a checklist in the README.
 
 ## Capabilities
 

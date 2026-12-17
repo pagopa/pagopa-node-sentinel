@@ -17,7 +17,7 @@
 
 ### D1 – Batch processing per partition
 
-- The `EventProcessorClient` delivers batches per partition (`maxBatchSize` = `observability.ingestion.batch-size`, default 200; `maxWaitTime` 500 ms).
+- The `EventProcessorClient` delivers batches per partition (`maxBatchSize` = `sentinel.ingestion.batch-size`, default 200; `maxWaitTime` 500 ms).
 - One transaction per batch:
   1. multi-row `INSERT ... ON CONFLICT DO NOTHING RETURNING` into the inbox; already-known events are skipped;
   2. `INSERT INTO payment ... ON CONFLICT DO NOTHING` for the new keys, then `SELECT ... FOR UPDATE` on all payments of the batch **ordered by (PA, NAV)**, so that two instances never deadlock;
@@ -28,9 +28,9 @@
 
 ### D2 – Retry, isolation, no skip
 
-- A failed batch is retried with exponential backoff (1 s → 30 s). After `observability.ingestion.batch-attempts` (default 3) failures, the batch is replayed one event per transaction. Events before the failing one are committed and checkpointed; the failing event is retried with backoff and blocks the partition.
+- A failed batch is retried with exponential backoff (1 s → 30 s). After `sentinel.ingestion.batch-attempts` (default 3) failures, the batch is replayed one event per transaction. Events before the failing one are committed and checkpointed; the failing event is retried with backoff and blocks the partition.
 - The handler never returns before the events succeed, so no later checkpoint can skip a failed event.
-- A `HealthIndicator` in the readiness group reports `DOWN` when a partition owned by the instance has been retrying longer than `observability.ingestion.stuck-threshold` (default 2 min).
+- A `HealthIndicator` in the readiness group reports `DOWN` when a partition owned by the instance has been retrying longer than `sentinel.ingestion.stuck-threshold` (default 2 min).
 - **Legacy bug fixed:** the legacy handler swallowed the error and moved on, so the next checkpoint skipped the failed event.
 
 ### D3 – Pure FSM, ported 1:1
@@ -57,7 +57,7 @@ Admitted interface REQ/RESP events go to a `PrimitiveEventHandler` port, called 
 
 ### D7 – Configuration
 
-`observability.ingestion.enabled`, `connection-string`, `event-hub-name`, `consumer-group`, `checkpoint.storage-connection-string`, `checkpoint.container`, `batch-size=200`, `batch-attempts=3`, `stuck-threshold=2m`, `freshness.delayed-threshold=60s`, `freshness.gap-threshold=300s`.
+`sentinel.ingestion.enabled`, `connection-string`, `event-hub-name`, `consumer-group`, `checkpoint.storage-connection-string`, `checkpoint.container`, `batch-size=200`, `batch-attempts=3`, `stuck-threshold=2m`, `freshness.delayed-threshold=60s`, `freshness.gap-threshold=300s`.
 
 ## Risks / Trade-offs
 

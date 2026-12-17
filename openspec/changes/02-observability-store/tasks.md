@@ -3,7 +3,7 @@
 ## 1. Dependencies and configuration
 
 - [ ] 1.1 In `pom.xml` remove `h2`, add `org.postgresql:postgresql`, `org.liquibase:liquibase-core`, `spring-boot-testcontainers` and `org.testcontainers:postgresql` (test), and configure `liquibase-maven-plugin` (changelog, `OBSERVABILITY_DATASOURCE_*` env, `defaultSchemaName=observability`); verify `mvn -q dependency:resolve` succeeds
-- [ ] 1.2 Add datasource, JPA (`ddl-auto=validate`, `open-in-view=false`, default schema `observability`), `spring.liquibase.enabled=false` and `observability.retention.*` properties to `application.properties` and `application-local.properties`; verify keys match design D1/D10
+- [ ] 1.2 Add datasource, JPA (`ddl-auto=validate`, `open-in-view=false`, default schema `observability`), `spring.liquibase.enabled=false` and `sentinel.retention.*` properties to `application.properties` and `application-local.properties`; verify keys match design D1/D10
 - [ ] 1.3 Add the test image (`postgres:16` + `postgresql-16-partman`), an init script reproducing the platform pipeline (role `observability`, schema, `pg_partman` in `partman`, grants) and a Testcontainers configuration (`@ServiceConnection`, Liquibase enabled in tests only); make `ApplicationTest` and `OpenApiGenerationTest` use it; verify `mvn verify` passes
 
 ## 2. Baseline schema

@@ -88,7 +88,7 @@ Appends for one entity are serialized by the per-payment row lock held by the re
 
 - `ingestion_inbox` is `PARTITION BY RANGE (enqueued_at)` (Event Hubs enqueued time), unique key `(enqueued_at, dedup_key)`.
 - A redelivered event keeps its enqueued time, so it hits the same partition and the same unique key: deduplication still works.
-- The inbox only protects against redelivery, so it is kept for `observability.retention.inbox-days` (default 7, at least the Event Hubs retention) for every event kind. The legacy per-row expiry (60 days / 1 day) is dropped.
+- The inbox only protects against redelivery, so it is kept for `sentinel.retention.inbox-days` (default 7, at least the Event Hubs retention) for every event kind. The legacy per-row expiry (60 days / 1 day) is dropped.
 
 ### D6 – Partition management with `pg_partman` and `pg_cron`
 
@@ -108,7 +108,7 @@ Appends for one entity are serialized by the per-payment row lock held by the re
 
 ### D8 – Retention job
 
-- Triggered by `@Scheduled(cron = "${observability.retention.cron:0 0 * * * *}")`, run by one instance (`pg_try_advisory_lock`).
+- Triggered by `@Scheduled(cron = "${sentinel.retention.cron:0 0 * * * *}")`, run by one instance (`pg_try_advisory_lock`).
 - Native batched deletes, one transaction per batch, in this order: attempts, recipients, payments without children, anomalies. Transitions and inbox are handled by partition drop (D6).
 
 ### D9 – Tests on real PostgreSQL
@@ -120,7 +120,7 @@ Appends for one entity are serialized by the per-payment row lock held by the re
 ### D10 – Configuration
 
 - Environment variables: `OBSERVABILITY_DATASOURCE_URL`, `OBSERVABILITY_DATASOURCE_USERNAME`, `OBSERVABILITY_DATASOURCE_PASSWORD` (secret), `OBSERVABILITY_DATASOURCE_MAX_SIZE` (default 10).
-- `observability.retention.days=60`, `observability.retention.inbox-days=7`, `observability.retention.batch-size=5000`, `observability.retention.transition-skew=10m`.
+- `sentinel.retention.days=60`, `sentinel.retention.inbox-days=7`, `sentinel.retention.batch-size=5000`, `sentinel.retention.transition-skew=10m`.
 
 ## Risks / Trade-offs
 

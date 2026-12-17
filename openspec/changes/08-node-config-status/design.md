@@ -20,11 +20,11 @@
 ### D2 – Maintenance cache
 - An `AtomicReference` holds the snapshot.
 - Refresh triggers: `ApplicationReadyEvent`; `@Scheduled(cron = "0 0 0 * * *", zone = "Europe/Rome")`; lazy load on the first request when no load has succeeded yet.
-- The window is set by `observability.maintenance.window-days=7`.
+- The window is set by `sentinel.maintenance.window-days=7`.
 
 ### D3 – Parallel cache-version calls
-- The calls run on virtual threads (`Executors.newVirtualThreadPerTaskExecutor`), each bounded by `observability.monitoring.timeout=6s`.
-- Nodes are configured as a list (`observability.monitoring.nodes[i].name|target|subscription-key`). Adding NDP002 later is then a configuration change only.
+- The calls run on virtual threads (`Executors.newVirtualThreadPerTaskExecutor`), each bounded by `sentinel.monitoring.timeout=6s`.
+- Nodes are configured as a list (`sentinel.monitoring.nodes[i].name|target|subscription-key`). Adding NDP002 later is then a configuration change only.
 
 ## Risks / Trade-offs
 

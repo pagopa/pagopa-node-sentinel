@@ -20,7 +20,7 @@
 - Changes:
   - `Attempt.tokenDisplay` becomes `paymentToken` (clear token); `reveal` is removed;
   - `/api/catalog`, `/api/freshness`, `/api/me` and `/internal/**` are removed; freshness is embedded in snapshots and deltas, without the unused `gapsDetected` and `lastPublishedAt`;
-  - `/api/serviceIdentifiers` reads the Nodo instances from configuration (`observability.service-identifiers`, the same allowlist as the check-DB datasources);
+  - `/api/serviceIdentifiers` reads the Nodo instances from configuration (`sentinel.service-identifiers`, the same allowlist as the check-DB datasources);
   - `410 CURSOR_EXPIRED` disappears from list endpoints.
 - The frontend is not frozen: it is re-engineered after the backend with the same approach.
 
