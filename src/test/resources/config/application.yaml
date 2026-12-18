@@ -9,5 +9,26 @@ sentinel:
     issuer-uri: https://login.microsoftonline.com/test-tenant/v2.0
     jwk-set-uri: http://localhost:1/keys
     audiences: api://pagopa-node-sentinel-test
-    jwks-timeout: 2s
+    jwks-timeout: 10s
+  # Scheduling disabled: tests run the retention job explicitly.
+  retention:
+    cron: "-"
+
+# Tests apply the real changelog (Liquibase is a test dependency only); the datasource comes
+# from PostgresTestConfiguration.
+spring:
+  liquibase:
+    default-schema: observability
+  # Several cached test contexts share one container.
+  datasource:
+    hikari:
+      maximum-pool-size: 4
+
+management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          show-components: always
+
 

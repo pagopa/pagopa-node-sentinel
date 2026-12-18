@@ -21,6 +21,26 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  datasource:
+    url: ${OBSERVABILITY_DATASOURCE_URL}
+    username: ${OBSERVABILITY_DATASOURCE_USERNAME}
+    password: ${OBSERVABILITY_DATASOURCE_PASSWORD}
+    hikari:
+      maximum-pool-size: ${OBSERVABILITY_DATASOURCE_MAX_SIZE:10}
+      data-source-properties:
+        reWriteBatchedInserts: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: observability
+        jdbc:
+          time_zone: UTC
+          batch_size: 200
+        order_inserts: true
+        order_updates: true
 
 management:
   endpoints:
@@ -37,6 +57,9 @@ management:
     health:
       probes:
         enabled: true
+      group:
+        readiness:
+          include: readinessState,db,partitions
   health:
     livenessstate:
       enabled: true
@@ -58,4 +81,9 @@ sentinel:
     jwk-set-uri: https://login.microsoftonline.com/${ENTRA_TENANT_ID}/discovery/v2.0/keys
     audiences: ${ENTRA_API_AUDIENCE}
     jwks-timeout: 5s
+  retention:
+    days: 60
+    batch-size: 5000
+    cron: "0 0 * * * *"
+
 

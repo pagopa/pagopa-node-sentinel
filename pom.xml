@@ -24,6 +24,8 @@
     <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
     <wiremock.version>3.13.3</wiremock.version>
     <logback-ecs-encoder.version>1.8.0</logback-ecs-encoder.version>
+    <!-- Test JVMs in UTC, like the pods and the DB: pg_partman daily bounds follow the session time zone -->
+    <argLine>-Duser.timezone=UTC</argLine>
   </properties>
 
   <dependencyManagement>
@@ -56,6 +58,17 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+    </dependency>
+
+    <!-- Persistence -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-data-jpa</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>runtime</scope>
     </dependency>
 
     <!-- Cache -->
@@ -127,6 +140,21 @@
       <version>${wiremock.version}</version>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-liquibase</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-testcontainers</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-postgresql</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
@@ -162,6 +190,27 @@
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+      <!-- Run only by the DB migration workflow: mvn process-resources liquibase:update -->
+      <plugin>
+        <groupId>org.liquibase</groupId>
+        <artifactId>liquibase-maven-plugin</artifactId>
+        <version>${liquibase.version}</version>
+        <configuration>
+          <changeLogFile>db/changelog/db.changelog-master.yaml</changeLogFile>
+          <url>${env.OBSERVABILITY_DATASOURCE_URL}</url>
+          <username>${env.OBSERVABILITY_DATASOURCE_USERNAME}</username>
+          <password>${env.OBSERVABILITY_DATASOURCE_PASSWORD}</password>
+          <driver>org.postgresql.Driver</driver>
+          <defaultSchemaName>observability</defaultSchemaName>
+        </configuration>
+        <dependencies>
+          <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>${postgresql.version}</version>
+          </dependency>
+        </dependencies>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

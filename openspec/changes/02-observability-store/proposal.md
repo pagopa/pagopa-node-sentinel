@@ -26,7 +26,7 @@ Nodo Sentinel re-engineers the `observability` service of `pagopa-node-technical
 
 ## Impact
 
-- `pom.xml`: remove `h2`; add `postgresql`, `liquibase-core` (tests only apply migrations), `liquibase-maven-plugin`, Testcontainers PostgreSQL (test, image with `pg_partman`).
+- `pom.xml`: remove `h2`; add `spring-boot-starter-data-jpa`, `postgresql`, `liquibase-maven-plugin`; test only: `spring-boot-starter-liquibase` (tests apply the migrations), Testcontainers PostgreSQL (image with `pg_partman`).
 - New workflow `.github/workflows/db_migration.yml` (GitHub Environment secrets `OBSERVABILITY_DATASOURCE_*`).
 - Platform pipeline `nodo-aux-db-schema-pipelines.yml` (outside this repository): `pg_partman` extension and grants, `pg_cron` maintenance job. Server prerequisites: `pg_partman`, `pg_cron` in `azure.extensions`.
 - `src/main/resources`: datasource/Liquibase properties, `db/changelog/` baseline.
