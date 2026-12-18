@@ -24,6 +24,8 @@
     <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
     <wiremock.version>3.13.3</wiremock.version>
     <logback-ecs-encoder.version>1.8.0</logback-ecs-encoder.version>
+    <!-- Test JVMs in UTC, like the pods and the DB: pg_partman daily bounds follow the session time zone -->
+    <argLine>-Duser.timezone=UTC</argLine>
   </properties>
 
   <dependencyManagement>

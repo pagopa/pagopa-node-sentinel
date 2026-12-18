@@ -6,7 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mockingDetails;
 
 import it.gov.pagopa.node.sentinel.PostgresTestConfiguration;
 import it.gov.pagopa.node.sentinel.TestData;
@@ -26,6 +27,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import org.mockito.stubbing.Answer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -118,7 +120,9 @@ class RetentionIT {
   @Test
   void shouldKeepCommittedBatchesAndResumeAfterFailure_KO() {
     List<Attempt> backlog = expiredAttempts(5);
-    doCallRealMethod()
+    // the spy of a Spring Data proxy delegates through its default answer (no "real method")
+    Answer<?> real = mockingDetails(attempts).getMockCreationSettings().getDefaultAnswer();
+    doAnswer(real)
         .doThrow(new DataAccessResourceFailureException("database unreachable"))
         .when(attempts)
         .deleteExpired(any(), anyInt());
@@ -127,7 +131,7 @@ class RetentionIT {
     long remaining = backlog.stream().filter(a -> attempts.existsById(a.getId())).count();
     assertTrue(remaining > 0 && remaining < backlog.size(), "remaining " + remaining);
 
-    doCallRealMethod().when(attempts).deleteExpired(any(), anyInt());
+    doAnswer(real).when(attempts).deleteExpired(any(), anyInt());
     job.run();
     backlog.forEach(a -> assertFalse(attempts.existsById(a.getId())));
   }

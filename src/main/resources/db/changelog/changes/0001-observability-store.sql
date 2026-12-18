@@ -84,6 +84,7 @@ CREATE TABLE observability.payment_transition (
 ) PARTITION BY RANGE (recorded_at);
 CREATE INDEX idx_payment_transition_payment ON observability.payment_transition (payment_id);
 CREATE INDEX idx_payment_transition_at      ON observability.payment_transition (transition_at, payment_id);
+SET LOCAL TIME ZONE 'UTC';
 SELECT partman.create_parent(
     p_parent_table := 'observability.payment_transition', p_control := 'recorded_at',
     p_interval := '1 day', p_premake := 7, p_default_table := false);
@@ -104,6 +105,7 @@ CREATE TABLE observability.attempt_transition (
 ) PARTITION BY RANGE (recorded_at);
 CREATE INDEX idx_attempt_transition_attempt ON observability.attempt_transition (attempt_id);
 CREATE INDEX idx_attempt_transition_at      ON observability.attempt_transition (transition_at, attempt_id);
+SET LOCAL TIME ZONE 'UTC';
 SELECT partman.create_parent(
     p_parent_table := 'observability.attempt_transition', p_control := 'recorded_at',
     p_interval := '1 day', p_premake := 7, p_default_table := false);
@@ -124,6 +126,7 @@ CREATE TABLE observability.recipient_transition (
 ) PARTITION BY RANGE (recorded_at);
 CREATE INDEX idx_recipient_transition_recipient ON observability.recipient_transition (recipient_id);
 CREATE INDEX idx_recipient_transition_at        ON observability.recipient_transition (transition_at, recipient_id);
+SET LOCAL TIME ZONE 'UTC';
 SELECT partman.create_parent(
     p_parent_table := 'observability.recipient_transition', p_control := 'recorded_at',
     p_interval := '1 day', p_premake := 7, p_default_table := false);
@@ -141,6 +144,7 @@ CREATE TABLE observability.ingestion_inbox (
     processed_at    timestamptz  NOT NULL,
     CONSTRAINT ingestion_inbox_pk PRIMARY KEY (enqueued_at, dedup_key)
 ) PARTITION BY RANGE (enqueued_at);
+SET LOCAL TIME ZONE 'UTC';
 SELECT partman.create_parent(
     p_parent_table := 'observability.ingestion_inbox', p_control := 'enqueued_at',
     p_interval := '1 day', p_premake := 7, p_default_table := false);
