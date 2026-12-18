@@ -93,7 +93,7 @@ microservice-chart:
     JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
     ENTRA_TENANT_ID: "7788edaf-0346-4068-9d79-c868aed15b3d"
     # Application id URI of the Nodo Sentinel API app registration (README prerequisites).
-    ENTRA_API_AUDIENCE: "api://<sentinel-api-app-id>"
+    ENTRA_API_AUDIENCE: "api://598bf87d-b2d2-4610-89b8-a74f616d06e9"
     OTEL_SERVICE_NAME: "pagopa-node-sentinel"
     OTEL_RESOURCE_ATTRIBUTES: "deployment.environment=uat"
     OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.elastic-system.svc:4317"
