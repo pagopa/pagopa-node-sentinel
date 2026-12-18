@@ -1,4 +1,4 @@
-# 🛡️ PagoPA Node Sentinel
+# ️ PagoPA Node Sentinel
 
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=pagopa_pagopa-node-sentinel&metric=alert_status)](https://sonarcloud.io/dashboard?id=pagopa_pagopa-node-sentinel)
 [![Integration Tests](https://github.com/pagopa/pagopa-node-sentinel/actions/workflows/ci_integration_test.yml/badge.svg?branch=main)](https://github.com/pagopa/pagopa-node-sentinel/actions/workflows/ci_integration_test.yml)
@@ -7,15 +7,15 @@ Microservice that monitors pagoPA Node health.
 
 The service runs at context path `/`; in the cluster it is exposed via HAProxy under `/pagopa-node-sentinel` (prefix stripped before reaching the pod).
 
-- [Api Documentation 📖](#api-documentation-)
+- [Api Documentation ](#api-documentation-)
 - [Technology Stack](#technology-stack)
-- [Start Project Locally 🚀](#start-project-locally-)
-- [Develop Locally 💻](#develop-locally-)
-- [Contributors 👥](#contributors-)
+- [Start Project Locally ](#start-project-locally-)
+- [Develop Locally ](#develop-locally-)
+- [Contributors ](#contributors-)
 
 ---
 
-## Api Documentation 📖
+## Api Documentation 
 
 See the [OpenApi 3 here.](https://editor.swagger.io/?url=https://raw.githubusercontent.com/pagopa/pagopa-node-sentinel/main/openapi/openapi.json)
 
@@ -35,7 +35,7 @@ See the [OpenApi 3 here.](https://editor.swagger.io/?url=https://raw.githubuserc
 
 ---
 
-## Start Project Locally 🚀
+## Start Project Locally 
 
 ### Prerequisites
 
@@ -51,7 +51,7 @@ from `./docker` directory
 
 ---
 
-## Develop Locally 💻
+## Develop Locally 
 
 ### Prerequisites
 
@@ -73,11 +73,11 @@ The application is then available at `http://localhost:8080`
 - **local**: to develop locally.
 - _default (no profile set)_: The application gets the properties from the environment (for Azure).
 
-### Testing 🧪
+### Testing 
 
 #### Unit testing
 
-To run the **Junit** tests:
+To run the **Junit** tests (`*Test`) and the integration tests (`*IT`, WireMock JWKS):
 
 `mvn clean verify`
 
@@ -96,7 +96,7 @@ install [k6](https://k6.io/) and then from `./performance-test/src`
 
 ---
 
-## Contributors 👥
+## Contributors 
 
 Made with ❤️ by PagoPa S.p.A.
 

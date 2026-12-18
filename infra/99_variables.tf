@@ -43,8 +43,22 @@ variable "external_domain" {
   description = "Domain for delegation"
 }
 
-variable "hostname" {
+variable "frontend_origins" {
+  type        = list(string)
+  description = "Origins of the Nodo Sentinel console allowed by CORS"
+}
+
+variable "api_audience" {
   type        = string
-  default     = null
-  description = "Hostname for the API"
+  description = "Application id URI of the Nodo Sentinel API app registration (api://<app-id>), audience of the access token"
+}
+
+variable "rate_limit_calls" {
+  type        = number
+  description = "Calls allowed per caller (token oid) in rate_limit_period"
+}
+
+variable "rate_limit_period" {
+  type        = number
+  description = "Rate limit renewal period, in seconds"
 }

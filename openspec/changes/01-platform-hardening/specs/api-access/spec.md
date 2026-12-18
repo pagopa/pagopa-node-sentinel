@@ -41,7 +41,7 @@ The service SHALL authorize every `/api/**` endpoint against the roles carried i
 - **THEN** the request reaches the endpoint
 
 ### Requirement: Error responses
-Every error response of `/api/**` SHALL be an RFC 9457 problem document (`application/problem+json`) with `type`, `title`, `status`, `detail` and an extra `code` field. Unexpected failures SHALL return HTTP 500 with code `INTERNAL_ERROR` and SHALL NOT expose stack traces or internal messages.
+Every error response of `/api/**` SHALL be an RFC 9457 problem document (`application/problem+json`) with `title`, `status`, `detail` and an extra `code` field; `type` is omitted when it is `about:blank`, as RFC 9457 allows. Unexpected failures SHALL return HTTP 500 with code `INTERNAL_ERROR` and SHALL NOT expose stack traces or internal messages.
 
 #### Scenario: Validation error
 - **WHEN** a request fails input validation

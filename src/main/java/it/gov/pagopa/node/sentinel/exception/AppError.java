@@ -1,27 +1,34 @@
 package it.gov.pagopa.node.sentinel.exception;
 
-import lombok.Getter;
 import org.springframework.http.HttpStatus;
 
-@Getter
+/** Error codes returned in the {@code code} field of the problem responses. */
 public enum AppError {
-  INTERNAL_SERVER_ERROR(
-      HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error", "Something was wrong"),
-  BAD_REQUEST(HttpStatus.INTERNAL_SERVER_ERROR, "Bad Request", "%s"),
-  UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "Unauthorized", "Error during authentication"),
-  FORBIDDEN(HttpStatus.FORBIDDEN, "Forbidden", "This method is forbidden"),
-  RESPONSE_NOT_READABLE(
-      HttpStatus.BAD_GATEWAY, "Response Not Readable", "The response body is not readable"),
+  INVALID_REQUEST(HttpStatus.BAD_REQUEST, "Invalid request"),
+  UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "Unauthorized"),
+  FORBIDDEN(HttpStatus.FORBIDDEN, "Forbidden"),
+  INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Internal error");
 
-  UNKNOWN(null, null, null);
+  private final HttpStatus status;
+  private final String title;
 
-  public final HttpStatus httpStatus;
-  public final String title;
-  public final String details;
-
-  AppError(HttpStatus httpStatus, String title, String details) {
-    this.httpStatus = httpStatus;
+  AppError(HttpStatus status, String title) {
+    this.status = status;
     this.title = title;
-    this.details = details;
+  }
+
+  /**
+   * @return HTTP status of the error
+   */
+  public HttpStatus status() {
+    return status;
+  }
+
+  /**
+   * @return short, human-readable summary of the error
+   */
+  public String title() {
+    return title;
   }
 }
+

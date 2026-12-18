@@ -1,0 +1,61 @@
+info:
+  application:
+    name: "@project.name@"
+    artifactId: "@project.artifactId@"
+    version: "@project.version@"
+    description: "@project.description@"
+  properties:
+    environment: ${APP_ENVIRONMENT:azure}
+
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: pagopa-node-sentinel
+  threads:
+    virtual:
+      enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+    jmx:
+      exposure:
+        include: health,info
+  info:
+    env:
+      enabled: true
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+
+springdoc:
+  writer-with-order-by-keys: true
+  writer-with-default-pretty-printer: true
+
+logging:
+  level:
+    root: ${DEFAULT_LOGGING_LEVEL:INFO}
+    it.gov.pagopa: ${APP_LOGGING_LEVEL:INFO}
+
+sentinel:
+  security:
+    issuer-uri: https://login.microsoftonline.com/${ENTRA_TENANT_ID}/v2.0
+    jwk-set-uri: https://login.microsoftonline.com/${ENTRA_TENANT_ID}/discovery/v2.0/keys
+    audiences: ${ENTRA_API_AUDIENCE}
+    jwks-timeout: 5s
+

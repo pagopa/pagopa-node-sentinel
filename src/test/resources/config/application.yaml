@@ -1,0 +1,13 @@
+# Overlay of the main application.yaml for tests (config/ has higher precedence).
+info:
+  properties:
+    environment: test
+
+# Integration tests override jwk-set-uri with the WireMock JWKS endpoint.
+sentinel:
+  security:
+    issuer-uri: https://login.microsoftonline.com/test-tenant/v2.0
+    jwk-set-uri: http://localhost:1/keys
+    audiences: api://pagopa-node-sentinel-test
+    jwks-timeout: 2s
+

@@ -12,4 +12,9 @@ tags = {
 
 apim_dns_zone_prefix               = "platform"
 external_domain                    = "pagopa.it"
-hostname = "weuprod.nodo-aux.internal.platform.pagopa.it"
+
+frontend_origins  = ["https://haproxy.nodo-aux.internal.platform.pagopa.it"]
+rate_limit_calls  = 600
+rate_limit_period = 60
+# Prerequisite: Entra app registration of the API (README). Set its application id URI:
+# api_audience = "api://<sentinel-api-app-id>"

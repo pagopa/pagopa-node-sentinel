@@ -26,6 +26,12 @@ microservice-chart:
   deployment:
     create: true
     replicas: 1
+    topologySpreadConstraints:
+      create: true
+      useDefaultConfiguration: true
+  podDisruptionBudget:
+    create: true
+    minAvailable: 1
   service:
     create: true
     type: ClusterIP
@@ -41,6 +47,8 @@ microservice-chart:
       rewriteTarget: "/\\1"
       annotations:
         haproxy.org/check: "true"
+        # Only APIM egress may reach the service (README prerequisites): set the APIM subnet CIDR.
+        haproxy.org/allow-list: "<apim-egress-cidr>"
   serviceAccount:
     name: "nodo-aux-workload-identity"
   azure:
@@ -64,10 +72,15 @@ microservice-chart:
       cpu: "0.25"
   autoscaling:
     enable: true
-    minReplica: 1
-    maxReplica: 1
+    minReplica: 2
+    maxReplica: 4
     pollingInterval: 10 # seconds
-    cooldownPeriod: 50 # seconds
+    cooldownPeriod: 300 # seconds
+    advanced:
+      horizontalPodAutoscalerConfig:
+        behavior:
+          scaleDown:
+            stabilizationWindowSeconds: 300
     triggers:
       - type: cpu
         metadata:
@@ -79,7 +92,10 @@ microservice-chart:
     APP_ENVIRONMENT: "prod"
     APP_LOGGING_LEVEL: 'INFO'
     DEFAULT_LOGGING_LEVEL: 'INFO'
-    CORS_CONFIGURATION: '{"origins": ["*"], "methods": ["*"]}'
+    JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
+    ENTRA_TENANT_ID: "7788edaf-0346-4068-9d79-c868aed15b3d"
+    # Application id URI of the Nodo Sentinel API app registration (README prerequisites).
+    ENTRA_API_AUDIENCE: "api://<sentinel-api-app-id>"
     OTEL_SERVICE_NAME: "pagopa-node-sentinel"
     OTEL_RESOURCE_ATTRIBUTES: "deployment.environment=prod"
     OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.elastic-system.svc:4317"
