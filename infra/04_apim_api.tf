@@ -6,7 +6,7 @@ locals {
   path         = "ndp/sentinel"
 
   host = "api.${var.apim_dns_zone_prefix}.${var.external_domain}"
-  # HAProxy route of the service (helm/values-*.yaml): only APIM egress is allowed.
+  # HAProxy route of the service (helm/values-*.yaml).
   backend_url = "https://haproxy.nodo-aux.internal.${var.env_short == "p" ? "" : "${var.env}."}platform.pagopa.it/pagopa-node-sentinel"
 
   # The SSE operation exists from change 06-live-updates on.

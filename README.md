@@ -1,4 +1,4 @@
-# ️ PagoPA Node Sentinel
+# 🛡️ PagoPA Node Sentinel
 
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=pagopa_pagopa-node-sentinel&metric=alert_status)](https://sonarcloud.io/dashboard?id=pagopa_pagopa-node-sentinel)
 [![Integration Tests](https://github.com/pagopa/pagopa-node-sentinel/actions/workflows/ci_integration_test.yml/badge.svg?branch=main)](https://github.com/pagopa/pagopa-node-sentinel/actions/workflows/ci_integration_test.yml)
@@ -7,15 +7,16 @@ Microservice that monitors pagoPA Node health.
 
 The service runs at context path `/`; in the cluster it is exposed via HAProxy under `/pagopa-node-sentinel` (prefix stripped before reaching the pod).
 
-- [Api Documentation ](#api-documentation-)
+- [Api Documentation 📖](#api-documentation-)
 - [Technology Stack](#technology-stack)
-- [Start Project Locally ](#start-project-locally-)
-- [Develop Locally ](#develop-locally-)
-- [Contributors ](#contributors-)
+- [Deployment Prerequisites](#deployment-prerequisites)
+- [Start Project Locally 🚀](#start-project-locally-)
+- [Develop Locally 💻](#develop-locally-)
+- [Contributors 👥](#contributors-)
 
 ---
 
-## Api Documentation 
+## Api Documentation 📖
 
 See the [OpenApi 3 here.](https://editor.swagger.io/?url=https://raw.githubusercontent.com/pagopa/pagopa-node-sentinel/main/openapi/openapi.json)
 
@@ -24,18 +25,25 @@ See the [OpenApi 3 here.](https://editor.swagger.io/?url=https://raw.githubuserc
 ## Technology Stack
 
 - Java 25
-- Spring Boot 4 (Spring Web MVC, Validation, Actuator, AspectJ, Cache)
-- Spring Data JPA / Hibernate 7
+- Spring Boot 4 (Spring Web MVC on virtual threads, Validation, Actuator, Cache)
+- Spring Security OAuth2 resource server (Entra ID access tokens)
 - Spring Cloud OpenFeign
 - Caffeine
 - springdoc-openapi
 - Jackson 3
-- ModelMapper
+- MapStruct
 - Lombok
 
 ---
 
-## Start Project Locally 
+## Deployment Prerequisites
+
+- Entra ID app registration of the API exposing the scope `api://<app-id>/Console.Access` and the app roles `Reader` and `Operator`, with the operator groups assigned to the roles.
+- Its application id URI set as `api_audience` in `infra/env/*/terraform.tfvars` and as `ENTRA_API_AUDIENCE` in `helm/values-*.yaml`.
+
+---
+
+## Start Project Locally 🚀
 
 ### Prerequisites
 
@@ -51,7 +59,7 @@ from `./docker` directory
 
 ---
 
-## Develop Locally 
+## Develop Locally 💻
 
 ### Prerequisites
 
@@ -73,7 +81,7 @@ The application is then available at `http://localhost:8080`
 - **local**: to develop locally.
 - _default (no profile set)_: The application gets the properties from the environment (for Azure).
 
-### Testing 
+### Testing 🧪
 
 #### Unit testing
 
@@ -96,7 +104,8 @@ install [k6](https://k6.io/) and then from `./performance-test/src`
 
 ---
 
-## Contributors 
+## Contributors 👥
+
 
 Made with ❤️ by PagoPa S.p.A.
 

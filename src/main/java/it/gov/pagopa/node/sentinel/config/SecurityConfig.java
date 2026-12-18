@@ -1,10 +1,15 @@
 package it.gov.pagopa.node.sentinel.config;
 
+import com.nimbusds.jose.jwk.source.JWKSource;
+import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
+import com.nimbusds.jose.proc.SecurityContext;
+import com.nimbusds.jose.util.DefaultResourceRetriever;
+import java.net.MalformedURLException;
+import java.net.URI;
 import java.util.List;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -20,7 +25,6 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * OAuth2 resource server: validates the Entra ID access token (signature, issuer, audience,
@@ -63,14 +67,14 @@ class SecurityConfig {
   }
 
   @Bean
-  JwtDecoder jwtDecoder(SecurityProperties properties) {
-    var requestFactory = new SimpleClientHttpRequestFactory();
-    requestFactory.setConnectTimeout(properties.jwksTimeout());
-    requestFactory.setReadTimeout(properties.jwksTimeout());
-    NimbusJwtDecoder decoder =
-        NimbusJwtDecoder.withJwkSetUri(properties.jwkSetUri())
-            .restOperations(new RestTemplate(requestFactory))
+  JwtDecoder jwtDecoder(SecurityProperties properties) throws MalformedURLException {
+    int timeoutMillis = Math.toIntExact(properties.jwksTimeout().toMillis());
+    JWKSource<SecurityContext> jwkSource =
+        JWKSourceBuilder.<SecurityContext>create(
+                URI.create(properties.jwkSetUri()).toURL(),
+                new DefaultResourceRetriever(timeoutMillis, timeoutMillis))
             .build();
+    NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSource(jwkSource).build();
     List<String> audiences = properties.audiences();
     decoder.setJwtValidator(
         new DelegatingOAuth2TokenValidator<>(

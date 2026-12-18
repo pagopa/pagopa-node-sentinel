@@ -26,7 +26,11 @@ COPY --chown=spring:spring  --from=builder extracted/application/ ./
 EXPOSE 8080
 
 # Execute the AOT cache training run (placeholder Entra values: the context only refreshes, no token is validated)
-RUN java -XX:AOTCacheOutput=app.aot -Dspring.context.exit=onRefresh -DENTRA_TENANT_ID=aot -DENTRA_API_AUDIENCE=aot -jar application.jar
+RUN java -XX:AOTCacheOutput=app.aot \
+    -Dspring.context.exit=onRefresh \
+    -DENTRA_TENANT_ID=aot \
+    -DENTRA_API_AUDIENCE=aot \
+    -jar application.jar
 
 # Start the application jar with AOT cache enabled - this is not the uber jar used by the builder
 # This jar only contains application code and references to the extracted jar files

@@ -21,23 +21,23 @@
 
 ### D2 – APIM
 - One API, `subscription_required = false` (a browser cannot keep a subscription key), policies in `infra/policy/`:
-  - API level: `cors` (frontend origin only), `validate-jwt` (openid-config of the tenant, audience = API app id URI, `required-claims` `roles` any of `Reader`/`Operator`), `rate-limit-by-key` on the token `oid`, `set-backend-service` to the HAProxy host;
+  - API level: `cors` (frontend origin only), `validate-jwt` (openid-config of the tenant, audience = API app id URI), `rate-limit-by-key` on the token `oid`, `set-backend-service` to the HAProxy host. Roles are not checked by APIM: authorization has one owner, the service (`@PreAuthorize`, D4); APIM authenticates the caller so that the rate-limit key and the diagnostic `oid` come from a verified token;
   - SSE operation (`/api/events`): `forward-request buffer-response="false"` with a long timeout, `Cache-Control: no-cache`, `X-Accel-Buffering: no`;
   - diagnostic logs to Application Insights / Log Analytics with the `oid` extracted from the token (header-free: `context.Variables`).
 - Rate limit values are configuration in `infra/env/*`; they are tuned by the performance test.
 
-### D3 – HAProxy allow-list
-- The Helm `haproxy` ingress gains the annotation `haproxy.org/allow-list: <APIM egress CIDR>` per environment (`helm/values-*.yaml`). Requests from any other source get 403 from HAProxy.
-- Health probes are pod-local (kubelet), not affected.
+### D3 – No HAProxy allow-list
+- The HAProxy route is internal and the service validates every token itself (D4), so a direct call without a valid Entra token gets 401. No source-IP allow-list is configured: it would add a per-environment CIDR to maintain without changing what a caller can do.
+- **Alternative rejected:** `haproxy.org/allow-list` with the APIM egress CIDR. Redundant with in-service JWT validation, and a CIDR change would silently break the console.
 
 ### D4 – Spring Security resource server
-- `spring-boot-starter-oauth2-resource-server`; `issuer-uri` and `audiences` from `sentinel.security.*`. The JWKS is fetched and cached by the decoder.
+- `spring-boot-starter-oauth2-resource-server`; `issuer-uri` and `audiences` from `sentinel.security.*`. The JWKS is fetched through Nimbus `JWKSourceBuilder` (cached, rate limited) with a `DefaultResourceRetriever` bounded by `sentinel.security.jwks-timeout`; `RestTemplate` is not used (deprecated for removal since Spring Framework 7.1, and the only alternative the Spring builder accepts).
 - `SecurityFilterChain`: stateless, CSRF off (bearer tokens, no cookies), `/actuator/health/**`, `/actuator/info` and the OpenAPI document permitted, `/api/**` authenticated, everything else denied.
 - `JwtAuthenticationConverter` maps `roles` to `ROLE_Reader` / `ROLE_Operator`; a `RoleHierarchy` makes `Operator` imply `Reader`.
 - `@EnableMethodSecurity`; every controller method declares `@PreAuthorize("hasRole('Reader')")` or `hasRole('Operator')`. An ArchUnit-free check: an integration test fails if a `/api/**` handler has no `@PreAuthorize` (scan of `RequestMappingHandlerMapping`).
 - 401/403 are written by an `AuthenticationEntryPoint` / `AccessDeniedHandler` producing the problem document (D5).
-- **Alternative rejected:** decode only and trust APIM (legacy). The allow-list is a single configuration line away from being lost; with roles enforced in code, a forged token must never pass.
-- CORS is handled only by APIM: the template CORS configuration is removed.
+- **Alternative rejected:** decode only and trust APIM (legacy). The HAProxy route is reachable inside the network without APIM (D3); with roles enforced in code, a forged token must never pass.
+- CORS is handled only by APIM: the template CORS configuration is removed. The browser only talks to the APIM host, and APIM answers the preflight itself; CORS on the backend too would be dead configuration or, if both layers add `Access-Control-Allow-Origin`, an invalid duplicated header.
 
 ### D5 – Errors
 - One `@RestControllerAdvice` extending `ResponseEntityExceptionHandler`, producing Spring `ProblemDetail` with property `code`. Domain exceptions carry an `AppError` (HTTP status + code); validation errors map to `INVALID_REQUEST`; anything else to `INTERNAL_ERROR` logged at `ERROR` with stack trace.
@@ -60,12 +60,11 @@
 
 ### D9 – Runtime
 - Workload identity: the existing service account (`nodo-aux-workload-identity`) is used by later changes for Event Hubs, Blob checkpoints, Kusto and PostgreSQL Entra authentication; no connection-string secrets are added where an identity works.
-- Helm: `minReplica: 2`, `maxReplica` per environment, scale-down `cooldownPeriod` ≥ 300 s, PodDisruptionBudget `minAvailable: 1`, topology spread across nodes, `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75`.
+- Helm: `minReplica`/`maxReplica` per environment, scale-down `cooldownPeriod` ≥ 300 s, `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75` (the JVM default is 25 % of the container limit, i.e. a 128 MiB heap on 512 MiB; 75 % leaves the rest for metaspace, code cache and thread stacks). PodDisruptionBudget `minAvailable: 1` and topology spread across nodes only in `uat` and `prod`.
 
 ## Risks / Trade-offs
 
 - [Entra app roles not yet configured] → APIM and the service reject every call; the app registration is a prerequisite in the Migration Plan.
-- [APIM egress CIDR changes] → Requests are rejected by HAProxy; the CIDR is a value in `helm/values-*.yaml`, documented in the README.
 - [SSE through APIM time limits] → Heartbeat every 15 s (`06-live-updates`) and long `forward-request` timeout; reconnection already handled by the client.
 - [Double JWT validation cost] → Signature check with cached JWKS is microseconds; negligible.
 
@@ -73,7 +72,7 @@
 
 1. Entra: expose the API scope and app roles, assign groups (identity team).
 2. Apply `infra/` for the environment (APIM API and policies).
-3. Deploy with the HAProxy allow-list.
+3. Deploy the chart.
 4. Frontend switches to the access token (frontend backlog). Until then the console cannot call the new backend; the legacy stays in place.
 5. **Rollback:** redeploy the previous chart; APIM API can be detached from the product.
 

@@ -47,8 +47,6 @@ microservice-chart:
       rewriteTarget: "/\\1"
       annotations:
         haproxy.org/check: "true"
-        # Only APIM egress may reach the service (README prerequisites): set the APIM subnet CIDR.
-        haproxy.org/allow-list: "<apim-egress-cidr>"
   serviceAccount:
     name: "nodo-aux-workload-identity"
   azure:
@@ -72,7 +70,7 @@ microservice-chart:
       cpu: "0.25"
   autoscaling:
     enable: true
-    minReplica: 1
+    minReplica: 2
     maxReplica: 3
     pollingInterval: 10 # seconds
     cooldownPeriod: 300 # seconds

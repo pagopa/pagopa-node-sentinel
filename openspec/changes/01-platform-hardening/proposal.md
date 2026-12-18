@@ -6,7 +6,7 @@ The service is still the microservice template: the backend can be reached throu
 
 ## What Changes
 
-- **Ingress through APIM only:** APIM API and policies (CORS, `validate-jwt` with roles, rate limit by caller, diagnostic logs with the caller `oid`, SSE operation without buffering); the HAProxy route of the backend accepts only the APIM egress subnet.
+- **Ingress through APIM:** APIM API and policies (CORS, `validate-jwt`, rate limit by caller, diagnostic logs with the caller `oid`, SSE operation without buffering); the service validates the token itself, so no network allow-list is needed on the HAProxy route.
 - **Authentication and authorization in the service:** Spring Security OAuth2 resource server validates the Entra access token (signature, issuer, audience, expiry) and maps the `roles` claim to the roles `Reader` and `Operator`; every `/api/**` endpoint requires one of them.
 - **Errors:** RFC 9457 `application/problem+json` with a `code` field, from one `@RestControllerAdvice`.
 - **Logging:** OER milestone-driven structured logging (ECS JSON, `correlation_id`, `event_action`, `event_outcome`); the template `LoggingAspect`, which logs method arguments and results, is removed.
@@ -20,12 +20,12 @@ The service is still the microservice template: the backend can be reached throu
 - `api-access`: authentication of callers, roles and authorization of the `/api/**` endpoints, uniform error responses.
 
 ### Modified Capabilities
-- `service-platform`: exposure restricted to APIM; structured logging and correlation id on every request.
+- `service-platform`: API published on APIM; structured logging and correlation id on every request.
 
 ## Impact
 
 - Code: `config`, `exception`, `controller` packages of the skeleton; `pom.xml`; `application.yaml`; `logback-spring.xml`.
 - Infrastructure: `infra/` APIM Terraform and policies, `helm/values-*.yaml`.
-- Prerequisites outside the repository: Entra app registration exposing the API scope and the app roles `Reader` / `Operator`, assignment of operator groups, APIM egress subnet CIDR per environment.
+- Prerequisites outside the repository: Entra app registration exposing the API scope and the app roles `Reader` / `Operator`, assignment of operator groups.
 - Frontend: must request an access token for the API scope (frontend backlog).
 

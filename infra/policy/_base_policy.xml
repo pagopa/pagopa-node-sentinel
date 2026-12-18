@@ -1,6 +1,6 @@
 <policies>
-  <!-- Nodo Sentinel API: CORS for the console only, Entra access token with an app role,
-       rate limit and diagnostic trace by caller oid (no headers logged), backend on HAProxy. -->
+  <!-- Nodo Sentinel API: CORS for the console only, Entra access token (roles are enforced by the
+       service), rate limit and diagnostic trace by caller oid (no headers logged), backend on HAProxy. -->
   <inbound>
     <cors>
       <allowed-origins>
@@ -33,12 +33,6 @@
       <issuers>
         <issuer>https://login.microsoftonline.com/${tenant_id}/v2.0</issuer>
       </issuers>
-      <required-claims>
-        <claim name="roles" match="any">
-          <value>Reader</value>
-          <value>Operator</value>
-        </claim>
-      </required-claims>
     </validate-jwt>
     <set-variable name="callerOid" value="@(((Jwt)context.Variables["jwt"]).Claims.GetValueOrDefault("oid", ""))" />
     <rate-limit-by-key calls="${rate_limit_calls}" renewal-period="${rate_limit_period}"

@@ -26,6 +26,6 @@
 ## 6. Infrastructure and deployment
 
 - [x] 6.1 Complete `infra/04_apim_api.tf` (display name, path, `subscription_required = false`) and the policies in `infra/policy/` (API policy, SSE operation policy) per design D2; verify `terraform validate` and `terraform plan` for dev
-- [x] 6.2 Add the HAProxy allow-list annotation, `minReplica: 2`, scale-down cooldown, PDB, topology spread and `JAVA_TOOL_OPTIONS` to `helm/values-{dev,uat,prod}.yaml` (design D3, D9); verify `helm template` renders them for every environment
-- [x] 6.3 Regenerate `openapi/openapi.json` with the bearer security scheme; document prerequisites (Entra roles, APIM CIDR) in `README.md`; verify `OpenApiGenerationTest` passes
+- [x] 6.2 Add `minReplica`/`maxReplica` per environment, scale-down cooldown and `JAVA_TOOL_OPTIONS` to `helm/values-{dev,uat,prod}.yaml`, PDB and topology spread only to `uat` and `prod` (design D3, D9); verify `helm template` renders them for every environment
+- [x] 6.3 Regenerate `openapi/openapi.json` with the bearer security scheme; document prerequisites (Entra roles) in `README.md`; verify `OpenApiGenerationTest` passes
 
