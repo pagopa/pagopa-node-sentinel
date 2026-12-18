@@ -10,6 +10,7 @@ import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.parameters.Parameter;
 import io.swagger.v3.oas.models.responses.ApiResponses;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
 import io.swagger.v3.oas.models.servers.ServerVariable;
@@ -26,6 +27,8 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class OpenApiConfig {
+
+  private static final String BEARER_AUTH = "bearerAuth";
 
   @Bean
   public OpenAPI customOpenAPI(
@@ -55,12 +58,15 @@ public class OpenApiConfig {
         .components(
             new Components()
                 .addSecuritySchemes(
-                    "ApiKey",
+                    BEARER_AUTH,
                     new SecurityScheme()
-                        .type(SecurityScheme.Type.APIKEY)
-                        .description("The API key to access this function app.")
-                        .name("Ocp-Apim-Subscription-Key")
-                        .in(SecurityScheme.In.HEADER)))
+                        .type(SecurityScheme.Type.HTTP)
+                        .scheme("bearer")
+                        .bearerFormat("JWT")
+                        .description(
+                            "Entra ID access token for the API scope, with app role Reader or"
+                                + " Operator.")))
+        .addSecurityItem(new SecurityRequirement().addList(BEARER_AUTH))
         .info(
             new Info()
                 .title(appName)

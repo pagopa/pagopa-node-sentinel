@@ -1,7 +1,49 @@
 <policies>
+  <!-- Nodo Sentinel API: CORS for the console only, Entra access token (roles are enforced by the
+       service), rate limit and diagnostic trace by caller oid (no headers logged), backend on HAProxy. -->
   <inbound>
+    <cors>
+      <allowed-origins>
+%{ for origin in frontend_origins ~}
+        <origin>${origin}</origin>
+%{ endfor ~}
+      </allowed-origins>
+      <allowed-methods>
+        <method>GET</method>
+        <method>POST</method>
+      </allowed-methods>
+      <allowed-headers>
+        <header>Authorization</header>
+        <header>Content-Type</header>
+        <header>X-Request-Id</header>
+      </allowed-headers>
+      <expose-headers>
+        <header>X-Request-Id</header>
+      </expose-headers>
+    </cors>
     <base />
-    <set-backend-service base-url="https://${hostname}/TODO" /> <!-- TODO your base path-->
+    <validate-jwt header-name="Authorization" failed-validation-httpcode="401"
+                  failed-validation-error-message="Unauthorized"
+                  require-expiration-time="true" require-signed-tokens="true" clock-skew="60"
+                  output-token-variable-name="jwt">
+      <openid-config url="https://login.microsoftonline.com/${tenant_id}/v2.0/.well-known/openid-configuration" />
+      <audiences>
+        <audience>${api_audience}</audience>
+      </audiences>
+      <issuers>
+        <issuer>https://login.microsoftonline.com/${tenant_id}/v2.0</issuer>
+      </issuers>
+    </validate-jwt>
+    <set-variable name="callerOid" value="@(((Jwt)context.Variables["jwt"]).Claims.GetValueOrDefault("oid", ""))" />
+    <rate-limit-by-key calls="${rate_limit_calls}" renewal-period="${rate_limit_period}"
+                       counter-key="@((string)context.Variables["callerOid"])" />
+    <!-- Disabled until an APIM diagnostic sends traces to Application Insights (design D2).
+    <trace source="pagopa-node-sentinel" severity="information">
+      <message>Forwarded console request</message>
+      <metadata name="caller_oid" value="@((string)context.Variables["callerOid"])" />
+    </trace>
+    -->
+    <set-backend-service base-url="${backend_url}" />
   </inbound>
   <outbound>
     <base />

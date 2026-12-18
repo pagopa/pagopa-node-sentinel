@@ -4,7 +4,8 @@ locals {
   apim = {
     name       = "${local.product}-apim"
     rg         = "${local.product}-api-rg"
-    product_id = "TODO" # TODO product id to import from pagopa-infra
+    # Existing product of the monitoring console (pagopa-infra), shared with the legacy API.
+    product_id = "product-nodo-observability"
   }
 }
 

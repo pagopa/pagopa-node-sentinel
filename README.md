@@ -9,6 +9,7 @@ The service runs at context path `/`; in the cluster it is exposed via HAProxy u
 
 - [Api Documentation 📖](#api-documentation-)
 - [Technology Stack](#technology-stack)
+- [Deployment Prerequisites](#deployment-prerequisites)
 - [Start Project Locally 🚀](#start-project-locally-)
 - [Develop Locally 💻](#develop-locally-)
 - [Contributors 👥](#contributors-)
@@ -24,14 +25,21 @@ See the [OpenApi 3 here.](https://editor.swagger.io/?url=https://raw.githubuserc
 ## Technology Stack
 
 - Java 25
-- Spring Boot 4 (Spring Web MVC, Validation, Actuator, AspectJ, Cache)
-- Spring Data JPA / Hibernate 7
+- Spring Boot 4 (Spring Web MVC on virtual threads, Validation, Actuator, Cache)
+- Spring Security OAuth2 resource server (Entra ID access tokens)
 - Spring Cloud OpenFeign
 - Caffeine
 - springdoc-openapi
 - Jackson 3
-- ModelMapper
+- MapStruct
 - Lombok
+
+---
+
+## Deployment Prerequisites
+
+- Entra ID app registration of the API exposing the scope `api://<app-id>/Console.Access` and the app roles `Reader` and `Operator`, with the operator groups assigned to the roles.
+- `requestedAccessTokenVersion: 2` in its manifest, and its client id (the `aud` of v2 access tokens) set as `api_audience` in `infra/env/*/terraform.tfvars` and as `ENTRA_API_AUDIENCE` in `helm/values-*.yaml`.
 
 ---
 
@@ -77,7 +85,7 @@ The application is then available at `http://localhost:8080`
 
 #### Unit testing
 
-To run the **Junit** tests:
+To run the **Junit** tests (`*Test`) and the integration tests (`*IT`, WireMock JWKS):
 
 `mvn clean verify`
 
@@ -97,6 +105,7 @@ install [k6](https://k6.io/) and then from `./performance-test/src`
 ---
 
 ## Contributors 👥
+
 
 Made with ❤️ by PagoPa S.p.A.
 
