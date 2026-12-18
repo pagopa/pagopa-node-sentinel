@@ -1,0 +1,67 @@
+name: DB migration
+
+# Applies the Liquibase changelog of the observability schema to one environment.
+# Prerequisite: the platform pipeline nodo-aux-db-schema-pipelines.yml has prepared the schema.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        required: true
+        type: choice
+        description: Select the Environment
+        options: [ dev, uat, prod ]
+
+permissions:
+  contents: read
+
+jobs:
+  validate_environment:
+    runs-on: ubuntu-latest
+    outputs:
+      environment: ${{ steps.validate.outputs.environment }}
+    steps:
+      - name: Validate environment
+        id: validate
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          case "$ENVIRONMENT" in
+            dev|uat|prod)
+              printf 'environment=%s\n' "$ENVIRONMENT" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "::error::Unsupported environment. Allowed values: dev, uat, prod."
+              exit 1
+              ;;
+          esac
+
+  db_migration:
+    needs: validate_environment
+    runs-on: [ self-hosted-job, "${{ needs.validate_environment.outputs.environment }}" ]
+    name: DB migration
+    environment: ${{ needs.validate_environment.outputs.environment }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@f43a0e5ff2bd294095638e18286ca9a3d1956744 # v3
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        # TODO pin to a commit SHA, as the other workflows do
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Set up Maven
+        uses: stCarolas/setup-maven@07fbbe97d97ef44336b7382563d66743297e442f # v4.5
+        with:
+          maven-version: 3.9.9
+
+      - name: Run Liquibase update
+        env:
+          OBSERVABILITY_DATASOURCE_URL: ${{ secrets.OBSERVABILITY_DATASOURCE_URL }}
+          OBSERVABILITY_DATASOURCE_USERNAME: ${{ secrets.OBSERVABILITY_DATASOURCE_USERNAME }}
+          OBSERVABILITY_DATASOURCE_PASSWORD: ${{ secrets.OBSERVABILITY_DATASOURCE_PASSWORD }}
+        run: mvn -B process-resources liquibase:update
+

@@ -20,7 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(ProbeController.class)
+@Import({ProbeController.class, PostgresTestConfiguration.class})
 abstract class ApiIT {
 
   private static final WireMockServer JWKS_SERVER = startJwksServer();

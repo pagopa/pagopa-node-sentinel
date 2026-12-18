@@ -1,0 +1,13 @@
+# Liquibase master changelog of the observability schema, applied by the DB migration workflow
+# (mvn process-resources liquibase:update) and by the tests. Each slice appends its own file.
+databaseChangeLog:
+  - preConditions:
+      - onFail: HALT
+      - onFailMessage: pg_partman is not installed, run the platform pipeline nodo-aux-db-schema-pipelines.yml first
+      - sqlCheck:
+          expectedResult: 1
+          sql: SELECT count(*) FROM pg_extension WHERE extname = 'pg_partman'
+  - include:
+      file: changes/0001-observability-store.sql
+      relativeToChangelogFile: true
+

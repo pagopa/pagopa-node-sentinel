@@ -36,7 +36,9 @@
 
 **Scope of Liquibase (organization convention):** the changelog contains only tables, indexes and the partition registration of its own tables (`partman.create_parent`, `partman.part_config`). Schema, roles, grants, extensions and the `pg_cron` job are owned by the platform pipeline `nodo-aux-db-schema-pipelines.yml` (Azure DevOps), which runs as the server administrator before the first migration.
 
-The service runs with `spring.liquibase.enabled=false` and `ddl-auto=validate`. A missing migration makes startup fail and never changes the schema. Tests enable Liquibase so that they run against the real changelog.
+The service runs with `ddl-auto=validate` and has no Liquibase on its runtime classpath: `spring-boot-starter-liquibase` is a test dependency only, so the service cannot migrate by construction. A missing migration makes startup fail and never changes the schema. Tests run the real changelog through the Liquibase auto-configuration.
+
+The master changelog declares a precondition (`onFail: HALT`) that `pg_partman` is installed: without the platform pipeline the migration stops before any changeset, so no table is left created but unregistered.
 
 - **Alternative rejected:** Liquibase at startup. It needs DDL rights on the app role and makes migrations implicit.
 
@@ -61,6 +63,8 @@ The service runs with `spring.liquibase.enabled=false` and `ddl-auto=validate`. 
 | Ids | JPA defaults | one `SEQUENCE` per table, `INCREMENT BY 50` | Matches `allocationSize = 50`; `IDENTITY` disables Hibernate insert batching |
 | `current_state` indexes on `payment`, `attempt`, `recipient` | present | **dropped** | `current_state` changes ~15 times per attempt: an index on it prevents HOT updates and multiplies write I/O. State filters run on the rows already selected by the window or the key; re-added as a composite index only if the `05` performance test needs it |
 | `fillfactor` | default (100) | 80 on `payment`, `attempt`, `recipient` | Free space in each page keeps in-place (HOT) updates of state and flags possible |
+| Timestamp columns | `timestamp(6)` | `timestamptz` | Hibernate maps `Instant` to `timestamptz`; values are absolute instants, daily partition bounds are UTC days (server time zone UTC) |
+| `idx_payment_first_seen` | absent | **added** on `payment (first_seen_at)` | Retention of payments without children (D8) without a full scan; set once, so it does not block HOT updates |
 
 Unchanged from the legacy schema:
 - column sizes: PA 11, NAV 18, token 128, ids 64, state 32, trigger 512;
@@ -91,16 +95,16 @@ Appends for one entity are serialized by the per-payment row lock held by the re
 
 - `ingestion_inbox` is `PARTITION BY RANGE (enqueued_at)` (Event Hubs enqueued time), unique key `(enqueued_at, dedup_key)`.
 - A redelivered event keeps its enqueued time, so it hits the same partition and the same unique key: deduplication still works.
-- The inbox only protects against redelivery, so it is kept for `sentinel.retention.inbox-days` (default 7, at least the Event Hubs retention) for every event kind. The legacy per-row expiry (60 days / 1 day) is dropped.
+- The inbox only protects against redelivery, so it is kept 7 days (at least the Event Hubs retention) for every event kind. The value is the `pg_partman` retention set by the changeset; changing it needs a new changeset. The legacy per-row expiry (60 days / 1 day) is dropped.
 
 ### D6 – Partition management with `pg_partman` and `pg_cron`
 
-- The baseline registers the three transition tables and the inbox with `partman.create_parent` (daily, `p_premake` 7) and sets `retention` (transitions: 61 days; inbox: `inbox-days`) with `retention_keep_table = false`.
+- The baseline registers the three transition tables and the inbox with `partman.create_parent` (daily, `p_premake` 7, no default partition: a row without partition fails instead of filling a default partition that would block maintenance) and sets `retention` (transitions: 61 days; inbox: 7 days) with `retention_keep_table = false`.
 - The platform pipeline (not this repository) provides:
   - `pg_partman` in schema `partman` of database `nodo-aux`, with the grants recommended by Azure for the role that runs `pg_partman` (`ALL` on schema and tables of `partman`, `EXECUTE` on its functions and procedures, `TEMPORARY` on the database). That role is `observability` itself: it owns the schema and every partition set (tables created by Liquibase as `observability`), which is the only ownership requirement of `pg_partman`. A separate `partman_role` is not used because it would need ownership of the application tables;
   - the `pg_cron` job `observability-partman-maintenance`, hourly, registered with `cron.schedule_in_database` (the extension lives in `cron.database_name`, `postgres` on Azure). It runs as `observability` (`SET ROLE`) and calls `partman.run_maintenance(parent_table)` only for the `observability.%` entries of `partman.part_config`, so tables added by later slices are maintained without touching the job, and partition sets of other schemas in the shared database are left alone.
 - **Prerequisites on the server:** `pg_partman` and `pg_cron` allowed in `azure.extensions`, `pg_cron` in `shared_preload_libraries` (infrastructure).
-- A `HealthIndicator` in the readiness group reports `DOWN` when the partitions of the next 2 days are missing (an insert without partition would block ingestion).
+- A `HealthIndicator` (`partitions`) reports `DOWN` when the last partition of any `observability.%` partition set ends before now + 2 days (an insert without partition would block ingestion). The readiness group is `readinessState`, `db` (Spring Boot `DataSourceHealthIndicator`) and `partitions`; liveness does not depend on the database.
 - **Alternative rejected:** own PL/pgSQL function scheduled by the app. Possible, but `pg_partman` is standard and the database is new.
 
 ### D7 – JPA with Spring Data
@@ -120,14 +124,16 @@ Appends for one entity are serialized by the per-payment row lock held by the re
 
 ### D9 – Tests on real PostgreSQL
 
-- Testcontainers with `@ServiceConnection`, on an image `postgres:16` plus `postgresql-16-partman` (Dockerfile under `src/test/resources`); H2 is removed.
-- A test init script reproduces the platform pipeline (role, schema, `pg_partman`, grants) so that the changelog runs with the same rights as in the environments.
+- Testcontainers PostgreSQL on an image `postgres:16` plus `postgresql-16-partman` (Dockerfile under `src/test/resources`), one container per JVM shared by every Spring context; H2 is removed.
+- A test init script reproduces the platform pipeline (role, schema, `pg_partman`, grants) so that the changelog runs with the same rights as in the environments. Because the container user is a superuser, the tests expose a `JdbcConnectionDetails` bean that connects as `observability` instead of `@ServiceConnection` (which would use the container superuser).
 - Partition maintenance is invoked directly in tests; `pg_cron` is not used.
 
 ### D10 – Configuration
 
 - Environment variables: `OBSERVABILITY_DATASOURCE_URL`, `OBSERVABILITY_DATASOURCE_USERNAME`, `OBSERVABILITY_DATASOURCE_PASSWORD` (secret), `OBSERVABILITY_DATASOURCE_MAX_SIZE` (default 10).
-- `sentinel.retention.days=60`, `sentinel.retention.inbox-days=7`, `sentinel.retention.batch-size=5000`, `sentinel.retention.transition-skew=10m`.
+- `sentinel.retention.days=60`, `sentinel.retention.batch-size=5000`, `sentinel.retention.cron=0 0 * * * *`.
+- Inbox retention is fixed by the changeset (D5); the transition skew of D4 is configured by its first reader, the query API (`05`).
+- The Docker AOT training run has no database: it passes placeholder datasource values, `ddl-auto=none` and `hibernate.boot.allow_jdbc_metadata_access=false`, so the context refreshes without connecting.
 
 ## Risks / Trade-offs
 

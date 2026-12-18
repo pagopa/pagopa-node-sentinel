@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -18,6 +19,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(classes = Application.class)
 @AutoConfigureMockMvc
+@Import(PostgresTestConfiguration.class)
 class OpenApiGenerationTest {
 
   @Autowired ObjectMapper objectMapper;
@@ -29,7 +31,7 @@ class OpenApiGenerationTest {
     mvc.perform(MockMvcRequestBuilders.get("/v3/api-docs").accept(MediaType.APPLICATION_JSON))
         .andExpect(MockMvcResultMatchers.status().is2xxSuccessful())
         .andDo(
-            (result) -> {
+                result -> {
               assertNotNull(result);
               assertNotNull(result.getResponse());
               final String content = result.getResponse().getContentAsString();

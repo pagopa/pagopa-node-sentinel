@@ -25,11 +25,18 @@ COPY --chown=spring:spring  --from=builder extracted/application/ ./
 
 EXPOSE 8080
 
-# Execute the AOT cache training run (placeholder Entra values: the context only refreshes, no token is validated)
+# Execute the AOT cache training run (placeholder Entra and datasource values: the context only
+# refreshes, no token is validated and Hibernate does not connect to the database)
 RUN java -XX:AOTCacheOutput=app.aot \
     -Dspring.context.exit=onRefresh \
     -DENTRA_TENANT_ID=aot \
     -DENTRA_API_AUDIENCE=aot \
+    -DOBSERVABILITY_DATASOURCE_URL=jdbc:postgresql://aot:5432/aot \
+    -DOBSERVABILITY_DATASOURCE_USERNAME=aot \
+    -DOBSERVABILITY_DATASOURCE_PASSWORD=aot \
+    -Dspring.jpa.hibernate.ddl-auto=none \
+    -Dspring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access=false \
+    -Dspring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect \
     -jar application.jar
 
 # Start the application jar with AOT cache enabled - this is not the uber jar used by the builder

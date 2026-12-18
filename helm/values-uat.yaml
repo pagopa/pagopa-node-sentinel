@@ -101,8 +101,12 @@ microservice-chart:
     OTEL_METRICS_EXPORTER: otlp
     OTEL_LOGS_EXPORTER: none
     OTEL_TRACES_SAMPLER: "always_on"
+    OBSERVABILITY_DATASOURCE_URL: "jdbc:postgresql://nodo-aux-db.u.internal.postgresql.pagopa.it:5432/nodo-aux?sslmode=require&currentSchema=observability"
+    OBSERVABILITY_DATASOURCE_USERNAME: "observability"
+    OBSERVABILITY_DATASOURCE_MAX_SIZE: "10"
   envSecret:
     OTEL_EXPORTER_OTLP_HEADERS: elastic-apm-secret-token
+    OBSERVABILITY_DATASOURCE_PASSWORD: db-observability-password
   keyvault:
     name: "pagopa-u-nodo-kv"
     tenantId: "7788edaf-0346-4068-9d79-c868aed15b3d"

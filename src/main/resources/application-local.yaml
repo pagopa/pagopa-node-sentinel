@@ -2,6 +2,13 @@ info:
   properties:
     environment: local
 
+# Local PostgreSQL started as described in README (role and schema from the test init script).
+spring:
+  datasource:
+    url: ${OBSERVABILITY_DATASOURCE_URL:jdbc:postgresql://localhost:5432/postgres}
+    username: ${OBSERVABILITY_DATASOURCE_USERNAME:observability}
+    password: ${OBSERVABILITY_DATASOURCE_PASSWORD:observability}
+
 logging:
   level:
     root: INFO
