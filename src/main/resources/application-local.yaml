@@ -7,7 +7,7 @@ logging:
     root: INFO
     it.gov.pagopa: DEBUG
 
-# Dev tenant; override ENTRA_API_AUDIENCE with the API application id to call /api with a real token.
+# Dev tenant; ENTRA_API_AUDIENCE is the API client id (aud of v2 access tokens).
 sentinel:
   security:
     issuer-uri: https://login.microsoftonline.com/7788edaf-0346-4068-9d79-c868aed15b3d/v2.0

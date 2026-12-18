@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: API published on APIM
-The service API SHALL be published on APIM, which enforces CORS for the frontend origin only, validates the caller access token before forwarding, limits the request rate per caller, records diagnostic logs with the caller object id, and forwards the Server-Sent Events operation without buffering. Roles are enforced by the service, not by APIM.
+The service API SHALL be published on APIM, which enforces CORS for the frontend origin only, validates the caller access token before forwarding, limits the request rate per caller, and forwards the Server-Sent Events operation without buffering. Roles are enforced by the service, not by APIM.
 
 #### Scenario: Unauthenticated request at the gateway
 - **WHEN** a request without a valid access token reaches the APIM API

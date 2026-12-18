@@ -21,9 +21,9 @@
 
 ### D2 – APIM
 - One API, `subscription_required = false` (a browser cannot keep a subscription key), policies in `infra/policy/`:
-  - API level: `cors` (frontend origin only), `validate-jwt` (openid-config of the tenant, audience = API app id URI), `rate-limit-by-key` on the token `oid`, `set-backend-service` to the HAProxy host. Roles are not checked by APIM: authorization has one owner, the service (`@PreAuthorize`, D4); APIM authenticates the caller so that the rate-limit key and the diagnostic `oid` come from a verified token;
+  - API level: `cors` (frontend origin only), `validate-jwt` (openid-config of the tenant, audience = API client id, the `aud` of v2 access tokens), `rate-limit-by-key` on the token `oid`, `set-backend-service` to the HAProxy host. Roles are not checked by APIM: authorization has one owner, the service (`@PreAuthorize`, D4); APIM authenticates the caller so that the rate-limit key and the diagnostic `oid` come from a verified token;
   - SSE operation (`/api/events`): `forward-request buffer-response="false"` with a long timeout, `Cache-Control: no-cache`, `X-Accel-Buffering: no`;
-  - diagnostic logs to Application Insights / Log Analytics with the `oid` extracted from the token (header-free: `context.Variables`).
+  - diagnostic logs to Application Insights / Log Analytics with the `oid` extracted from the token (header-free: `context.Variables`): the `trace` policy is prepared but commented out until an APIM diagnostic for the API is configured.
 - Rate limit values are configuration in `infra/env/*`; they are tuned by the performance test.
 
 ### D3 – No HAProxy allow-list
@@ -31,7 +31,7 @@
 - **Alternative rejected:** `haproxy.org/allow-list` with the APIM egress CIDR. Redundant with in-service JWT validation, and a CIDR change would silently break the console.
 
 ### D4 – Spring Security resource server
-- `spring-boot-starter-oauth2-resource-server`; `issuer-uri` and `audiences` from `sentinel.security.*`. The JWKS is fetched through Nimbus `JWKSourceBuilder` (cached, rate limited) with a `DefaultResourceRetriever` bounded by `sentinel.security.jwks-timeout`; `RestTemplate` is not used (deprecated for removal since Spring Framework 7.1, and the only alternative the Spring builder accepts).
+- `spring-boot-starter-security-oauth2-resource-server`; `issuer-uri` and `audiences` from `sentinel.security.*`. The JWKS is fetched through Nimbus `JWKSourceBuilder` (cached, rate limited) with a `DefaultResourceRetriever` bounded by `sentinel.security.jwks-timeout`; `RestTemplate` is not used (deprecated for removal since Spring Framework 7.1, and the only alternative the Spring builder accepts).
 - `SecurityFilterChain`: stateless, CSRF off (bearer tokens, no cookies), `/actuator/health/**`, `/actuator/info` and the OpenAPI document permitted, `/api/**` authenticated, everything else denied.
 - `JwtAuthenticationConverter` maps `roles` to `ROLE_Reader` / `ROLE_Operator`; a `RoleHierarchy` makes `Operator` imply `Reader`.
 - `@EnableMethodSecurity`; every controller method declares `@PreAuthorize("hasRole('Reader')")` or `hasRole('Operator')`. An ArchUnit-free check: an integration test fails if a `/api/**` handler has no `@PreAuthorize` (scan of `RequestMappingHandlerMapping`).
@@ -55,7 +55,7 @@
 ### D8 – Dependencies and configuration
 - Removed: `h2`, `modelmapper`, `spring-boot-starter-aspectj`, `spring-boot-devtools` (not needed in a containerized service), `commons-lang3` if unused.
 - Removed until `02-observability-store`: `spring-boot-starter-data-jpa`. Without H2 it has no DataSource and the context cannot start; this change has no persistence, so JPA, the PostgreSQL driver and Testcontainers are introduced together by `02-observability-store`.
-- Added: `spring-boot-starter-security`, `spring-boot-starter-oauth2-resource-server`, `mapstruct` + `mapstruct-processor` (after Lombok, with `lombok-mapstruct-binding`), `wiremock-standalone` (test, JWKS stub for the security ITs), `spring-security-test`, `maven-failsafe-plugin` for `*IT`.
+- Added: `spring-boot-starter-security-oauth2-resource-server` (includes Spring Security), `mapstruct` + `mapstruct-processor` (after Lombok, with `lombok-mapstruct-binding`), `wiremock-standalone` (test, JWKS stub for the security ITs), `spring-boot-starter-security-oauth2-resource-server-test` (test, includes `spring-security-test`), `maven-failsafe-plugin` for `*IT`.
 - `application.properties` becomes `application.yaml`; new properties under `sentinel.*`; `cors.configuration` removed.
 
 ### D9 – Runtime

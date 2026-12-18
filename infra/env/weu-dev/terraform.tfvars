@@ -17,4 +17,4 @@ frontend_origins  = ["https://haproxy.nodo-aux.internal.dev.platform.pagopa.it",
 rate_limit_calls  = 600
 rate_limit_period = 60
 # Prerequisite: Entra app registration of the API (README). Set its application id URI:
-api_audience = "api://37cf8cca-a086-4828-a115-26367dd4c00f"
+api_audience = "37cf8cca-a086-4828-a115-26367dd4c00f"

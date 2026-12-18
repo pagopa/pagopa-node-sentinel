@@ -37,10 +37,12 @@
     <set-variable name="callerOid" value="@(((Jwt)context.Variables["jwt"]).Claims.GetValueOrDefault("oid", ""))" />
     <rate-limit-by-key calls="${rate_limit_calls}" renewal-period="${rate_limit_period}"
                        counter-key="@((string)context.Variables["callerOid"])" />
+    <!-- Disabled until an APIM diagnostic sends traces to Application Insights (design D2).
     <trace source="pagopa-node-sentinel" severity="information">
       <message>Forwarded console request</message>
       <metadata name="caller_oid" value="@((string)context.Variables["callerOid"])" />
     </trace>
+    -->
     <set-backend-service base-url="${backend_url}" />
   </inbound>
   <outbound>

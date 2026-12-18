@@ -15,6 +15,8 @@ Project rules for humans and agents.
 - Prefer editing to rewriting whole files.
 - Do not re-read files you have already read.
 - No sycophantic openers or closing fluff.
+- Avoid parallel change on the same file, they will overwrite each other. If you need to change a file that is already being changed, wait for the other change to be merged first.
+- Be careful that your changes do not get overwritten by the editor, check that your changes are on disk.
 - At the end of LOG.md, create a work in progress log, where you note what you already did, what is missing. Always update LOG.md at the end, following the template. Always include the name of the model used, version included.
 
 ## Repository Layout

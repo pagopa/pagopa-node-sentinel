@@ -2,7 +2,7 @@
 
 ## 1. Dependencies and configuration
 
-- [x] 1.1 Update `pom.xml` per design D8 (remove H2, data-jpa, ModelMapper, aspectj starter, devtools; add security, resource server, MapStruct with `lombok-mapstruct-binding`, WireMock, `spring-security-test`, Failsafe for `*IT`); verify `mvn -B verify` compiles and the existing tests pass
+- [x] 1.1 Update `pom.xml` per design D8 (remove H2, data-jpa, ModelMapper, aspectj starter, devtools; add `spring-boot-starter-security-oauth2-resource-server`, MapStruct with `lombok-mapstruct-binding`, WireMock, `spring-boot-starter-security-oauth2-resource-server-test`, Failsafe for `*IT`); verify `mvn -B verify` compiles and the existing tests pass
 - [x] 1.2 Convert `application.properties` and `application-local.properties` to YAML, remove `cors.configuration` and the template CORS setup, add `sentinel.security.*`; verify the application starts with the `local` profile and `/actuator/health` returns 200
 
 ## 2. Errors

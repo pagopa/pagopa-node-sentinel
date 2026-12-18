@@ -50,7 +50,7 @@ variable "frontend_origins" {
 
 variable "api_audience" {
   type        = string
-  description = "Application id URI of the Nodo Sentinel API app registration (api://<app-id>), audience of the access token"
+  description = "Client id of the Nodo Sentinel API app registration: audience (`aud`) of its v2 access tokens"
 }
 
 variable "rate_limit_calls" {

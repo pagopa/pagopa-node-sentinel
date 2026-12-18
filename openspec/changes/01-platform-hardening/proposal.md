@@ -11,7 +11,7 @@ The service is still the microservice template: the backend can be reached throu
 - **Errors:** RFC 9457 `application/problem+json` with a `code` field, from one `@RestControllerAdvice`.
 - **Logging:** OER milestone-driven structured logging (ECS JSON, `correlation_id`, `event_action`, `event_outcome`); the template `LoggingAspect`, which logs method arguments and results, is removed.
 - **Resilience support:** Spring Framework `@Retryable` / `@ConcurrencyLimit` enabled for later changes.
-- **Dependencies:** remove ModelMapper and H2; add MapStruct, Spring Security resource server, Testcontainers, WireMock and Failsafe for `*IT` tests; keep OpenFeign.
+- **Dependencies:** remove ModelMapper and H2; add MapStruct, Spring Security resource server, WireMock and Failsafe for `*IT` tests; keep OpenFeign (Testcontainers comes with persistence in `02-observability-store`).
 - **Runtime:** workload identity, Helm autoscaling with stable minimum replicas and slow scale-down, PodDisruptionBudget, container-aware JVM memory; configuration in `application.yaml` with prefix `sentinel.*`.
 
 ## Capabilities

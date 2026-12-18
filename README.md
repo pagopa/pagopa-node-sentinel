@@ -39,7 +39,7 @@ See the [OpenApi 3 here.](https://editor.swagger.io/?url=https://raw.githubuserc
 ## Deployment Prerequisites
 
 - Entra ID app registration of the API exposing the scope `api://<app-id>/Console.Access` and the app roles `Reader` and `Operator`, with the operator groups assigned to the roles.
-- Its application id URI set as `api_audience` in `infra/env/*/terraform.tfvars` and as `ENTRA_API_AUDIENCE` in `helm/values-*.yaml`.
+- `requestedAccessTokenVersion: 2` in its manifest, and its client id (the `aud` of v2 access tokens) set as `api_audience` in `infra/env/*/terraform.tfvars` and as `ENTRA_API_AUDIENCE` in `helm/values-*.yaml`.
 
 ---
 
